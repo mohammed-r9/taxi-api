@@ -16,7 +16,7 @@ import (
 )
 
 const CurrentTOTPKeyVersion int = 1
-const TotpIssuer string = "Go Boiler"
+const TotpIssuer string = "Taxi API"
 
 func GenerateTOTPSecret(accountEmail string) (*otp.Key, error) {
 	key, err := totp.Generate(totp.GenerateOpts{

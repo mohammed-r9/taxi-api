@@ -23,9 +23,7 @@ type OpaqueToken struct {
 // NewOpaqueToken generates a new random opaque token
 func NewOpaqueToken() OpaqueToken {
 	var token OpaqueToken
-	if _, err := rand.Read(token.raw[:]); err != nil {
-		panic("auth: failed to generate opaque token: " + err.Error())
-	}
+	rand.Read(token.raw[:])
 	return token
 }
 
@@ -78,4 +76,4 @@ func (t OpaqueToken) Equal(other OpaqueToken) bool {
 // IsZero reports whether the token is the zero value
 func (t OpaqueToken) IsZero() bool {
 	return t == OpaqueToken{}
-}
+
