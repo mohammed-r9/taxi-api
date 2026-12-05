@@ -33,6 +33,22 @@ services:
       timeout: 5s
       retries: 5
 
+  nats:
+    container_name: taxi_api_nats
+    image: nats:alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "${NATS_PORT:-4222}:4222"
+      - "${NATS_MONITOR_PORT:-8222}:8222"
+    volumes:
+      - nats_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8222/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # s3:
   #   container_name: minio
   #   image: minio/minio:latest
@@ -61,4 +77,5 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  nats_data:
   # minio_data:

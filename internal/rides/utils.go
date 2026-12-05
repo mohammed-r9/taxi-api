@@ -21,7 +21,7 @@ func userActiveRideKey(userID int64) string {
 func hasActiveRide(ctx context.Context, rdb *redis.Client, userID int64) (bool, error) {
 	exists, err := rdb.Exists(ctx, userActiveRideKey(userID)).Result()
 	if err != nil {
-		return false, err
+		return false, apperrors.Here(err)
 	}
 	return exists > 0, nil
 }
@@ -29,18 +29,18 @@ func hasActiveRide(ctx context.Context, rdb *redis.Client, userID int64) (bool, 
 func missingRideQouteError(ctx context.Context, rdb *redis.Client, userID int64) error {
 	hasRide, err := hasActiveRide(ctx, rdb, userID)
 	if err != nil {
-		return err
+		return apperrors.Here(err)
 	}
 	if hasRide {
-		return apperrors.UserAlreadyOnRide
+		return apperrors.Here(apperrors.UserAlreadyOnRide)
 	}
-	return apperrors.RideNotFound
+	return apperrors.Here(apperrors.RideNotFound)
 }
 
 func newRideQuote(ctx context.Context, userID int64, origin, destination Location) (RideQoute, error) {
 	fare, err := CalculateFare(ctx, origin, destination)
 	if err != nil {
-		return RideQoute{}, err
+		return RideQoute{}, apperrors.Here(err)
 	}
 
 	now := time.Now().UTC()

@@ -58,6 +58,10 @@ func ErrorHandler(logger *zerolog.Logger) echo.HTTPErrorHandler {
 			event = event.Str("latency", time.Since(start).String())
 		}
 
+		if loc, ok := apperrors.LocationOf(err); ok {
+			event = event.Str("at", loc.String())
+		}
+
 		if userID := UserIDFromContext(c); userID != "" {
 			event = event.Str("user_id", userID)
 		}
@@ -121,7 +125,7 @@ func mapError(err error) (int, errorInfo) {
 	}
 
 	return http.StatusInternalServerError, errorInfo{
-		code:    "internal_error",
+		code:    "INTERNAL_ERROR",
 		message: http.StatusText(http.StatusInternalServerError),
 	}
 }

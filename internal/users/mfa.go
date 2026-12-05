@@ -16,23 +16,23 @@ import (
 func (h *Handler) SetupMFA(ctx context.Context, _ *struct{}, in *auth.UserAccessData) (*MFASetupOutput, error) {
 	user, err := h.Store.GetUserByID(ctx, in.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperrors.InvalidUserID
+		return nil, apperrors.Here(apperrors.InvalidUserID)
 	}
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if user.TwoFaEnabled {
-		return nil, apperrors.MFAAlreadyEnabled
+		return nil, apperrors.Here(apperrors.MFAAlreadyEnabled)
 	}
 
 	key, err := auth.GenerateTOTPSecret(user.Email)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	encryptedSecret, err := auth.EncryptOTPSecret(key.Secret(), auth.CurrentTOTPKeyVersion)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	version := auth.CurrentTOTPKeyVersion
@@ -41,7 +41,7 @@ func (h *Handler) SetupMFA(ctx context.Context, _ *struct{}, in *auth.UserAccess
 		TwoFaSecret:            &encryptedSecret,
 		TwoFaEncryptionVersion: &version,
 	}); err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	return network.NewSuccessResponse(http.StatusOK, MFASetupResponse{
@@ -53,25 +53,25 @@ func (h *Handler) SetupMFA(ctx context.Context, _ *struct{}, in *auth.UserAccess
 func (h *Handler) EnableMFA(ctx context.Context, in *MFAEnableInput, current *auth.UserAccessData) (*MFAEnableOutput, error) {
 	user, err := h.Store.GetUserByID(ctx, current.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperrors.InvalidUserID
+		return nil, apperrors.Here(apperrors.InvalidUserID)
 	}
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if user.TwoFaEnabled {
-		return nil, apperrors.MFAAlreadyEnabled
+		return nil, apperrors.Here(apperrors.MFAAlreadyEnabled)
 	}
 
 	secret, err := decryptUserSecret(user)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if !auth.ValidateTOTP(secret, in.Code) {
-		return nil, apperrors.InvalidMFACode
+		return nil, apperrors.Here(apperrors.InvalidMFACode)
 	}
 
 	if err := h.Store.EnableUserTOTP(ctx, user.ID); err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	return network.NewSuccessResponse(http.StatusOK, MFAEnableResponse{Enabled: true}, "mfa enabled"), nil
@@ -80,41 +80,41 @@ func (h *Handler) EnableMFA(ctx context.Context, in *MFAEnableInput, current *au
 func (h *Handler) VerifyMFA(ctx context.Context, in *MFAVerifyInput) (*MFAVerifyOutput, error) {
 	challenge, err := auth.ValidateMFAChallengeToken(in.ChallengeToken)
 	if err != nil {
-		return nil, apperrors.InvalidChallengeToken
+		return nil, apperrors.Here(apperrors.InvalidChallengeToken)
 	}
 
 	key := usedMFAChallengeKey(challenge.TokenID)
 	if exists, err := h.Redis.Exists(ctx, key).Result(); err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	} else if exists != 0 {
-		return nil, apperrors.InvalidChallengeToken
+		return nil, apperrors.Here(apperrors.InvalidChallengeToken)
 	}
 
 	user, err := h.Store.GetUserByID(ctx, challenge.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperrors.InvalidChallengeToken
+		return nil, apperrors.Here(apperrors.InvalidChallengeToken)
 	}
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if !user.TwoFaEnabled {
-		return nil, apperrors.MFANotConfigured
+		return nil, apperrors.Here(apperrors.MFANotConfigured)
 	}
 
 	secret, err := decryptUserSecret(user)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if !auth.ValidateTOTP(secret, in.Code) {
-		return nil, apperrors.InvalidMFACode
+		return nil, apperrors.Here(apperrors.InvalidMFACode)
 	}
 
 	used, err := h.Redis.SetNX(ctx, key, "1", auth.MFAChallengeTTL).Result()
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if !used {
-		return nil, apperrors.InvalidChallengeToken
+		return nil, apperrors.Here(apperrors.InvalidChallengeToken)
 	}
 
 	accessToken, err := auth.GenerateAccessToken(auth.UserAccessData{
@@ -122,11 +122,11 @@ func (h *Handler) VerifyMFA(ctx context.Context, in *MFAVerifyInput) (*MFAVerify
 		RoleID: user.RoleID,
 	})
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	refreshToken, err := h.createRefreshToken(ctx, user.ID)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	return network.NewSuccessResponse(http.StatusOK, AuthResponse{
@@ -146,7 +146,7 @@ func (h *Handler) createRefreshToken(ctx context.Context, userID int64) (string,
 		DeviceName:   "temp device name",
 		ExpiresAt:    time.Now().Add(auth.RefreshTokenTTL),
 	}); err != nil {
-		return "", err
+		return "", apperrors.Here(err)
 	}
 	return token.String(), nil
 }
@@ -154,7 +154,7 @@ func (h *Handler) createRefreshToken(ctx context.Context, userID int64) (string,
 func (h *Handler) createMFAChallenge(userID int64) (string, error) {
 	token, _, err := auth.GenerateMFAChallengeToken(userID)
 	if err != nil {
-		return "", err
+		return "", apperrors.Here(err)
 	}
 	return token, nil
 }
@@ -165,7 +165,7 @@ func usedMFAChallengeKey(tokenID string) string {
 
 func decryptUserSecret(user db.GetUserByIDRow) (string, error) {
 	if user.TwoFaSecret == nil || user.TwoFaEncryptionVersion == nil {
-		return "", apperrors.MFANotConfigured
+		return "", apperrors.Here(apperrors.MFANotConfigured)
 	}
 	return auth.DecryptOTPSecret(*user.TwoFaSecret, *user.TwoFaEncryptionVersion)
 }

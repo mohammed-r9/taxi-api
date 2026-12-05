@@ -31,30 +31,30 @@ func New(deps Deps) *Handler {
 func (h *Handler) RequestRide(ctx context.Context, in *RequestRideInput, user *auth.UserAccessData) (*RequestRideOutput, error) {
 	isLocationValid := validLocation(in.Destination) && validLocation(in.Origin)
 	if !isLocationValid {
-		return nil, apperrors.InvalidLocation
+		return nil, apperrors.Here(apperrors.InvalidLocation)
 	}
 
 	hasRide, err := hasActiveRide(ctx, h.Redis, user.UserID)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	if hasRide {
-		return nil, apperrors.UserAlreadyOnRide
+		return nil, apperrors.Here(apperrors.UserAlreadyOnRide)
 	}
 
 	ride, err := newRideQuote(ctx, user.UserID, in.Origin, in.Destination)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	rideJson, err := json.Marshal(ride)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	err = h.Redis.Set(ctx, rideQouteKey(user.UserID), rideJson, rideQouteExpiry).Err()
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	return network.NewSuccessResponse(http.StatusOK, RequestRideResponse{
@@ -70,20 +70,20 @@ func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *a
 		return nil, missingRideQouteError(ctx, h.Redis, user.UserID)
 	}
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	ride := RideQoute{}
 	err = json.Unmarshal([]byte(rideQouteJson), &ride)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if ride.UserID != user.UserID {
-		return nil, apperrors.UnauthorizedRideAccess
+		return nil, apperrors.Here(apperrors.UnauthorizedRideAccess)
 	}
 
 	if ride.QouteID != in.ID {
-		return nil, apperrors.RideNotFound
+		return nil, apperrors.Here(apperrors.RideNotFound)
 	}
 
 	rideID, err := h.Store.Queries.CreateRide(ctx, db.CreateRideParams{
@@ -96,12 +96,12 @@ func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *a
 		EstimatedTimeOfArrival: ride.ETA,
 	})
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	err = h.Redis.Set(ctx, userActiveRideKey(user.UserID), rideID, 0).Err()
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	// despatch ride in a nats jetstream later

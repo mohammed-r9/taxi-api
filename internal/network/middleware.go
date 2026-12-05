@@ -41,17 +41,17 @@ func (m *Middleware) Auth(permissions ...string) echo.MiddlewareFunc {
 		return func(c *echo.Context) error {
 			header := c.Request().Header.Get("Authorization")
 			if header == "" {
-				return apperrors.MissingAuthorizationHeader
+				return apperrors.Here(apperrors.MissingAuthorizationHeader)
 			}
 
 			token := strings.TrimPrefix(header, "Bearer ")
 			if token == "" {
-				return apperrors.InvalidToken
+				return apperrors.Here(apperrors.InvalidToken)
 			}
 
 			user, err := auth.ValidateAccessToken(token)
 			if err != nil {
-				return err
+				return apperrors.Here(err)
 			}
 
 			ctx := WithUserAccess(c.Request().Context(), user)
@@ -61,10 +61,10 @@ func (m *Middleware) Auth(permissions ...string) echo.MiddlewareFunc {
 			if len(permissions) > 0 {
 				granted, err := m.rolePermissions(c.Request().Context(), user.RoleID)
 				if err != nil {
-					return err
+					return apperrors.Here(err)
 				}
 				if !hasPermission(granted, permissions) {
-					return apperrors.MissingRequiredPermissions
+					return apperrors.Here(apperrors.MissingRequiredPermissions)
 				}
 			}
 
@@ -186,7 +186,7 @@ func cacheRolePermissions(ctx context.Context, rdb *redis.Client, key string, pe
 	}
 
 	if err := rdb.SAdd(ctx, key, members...).Err(); err != nil {
-		return err
+		return apperrors.Here(err)
 	}
 
 	return rdb.Expire(ctx, key, rolePermissionsCacheTTL).Err()

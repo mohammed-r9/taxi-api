@@ -86,7 +86,7 @@ func (api *Api) wrapAuthed[I, O, U any](route Route, handler AuthedHandler[I, O,
 
 		var user U
 		if !injectUserAccess(c.Request().Context(), &user) {
-			return apperrors.InvalidToken
+			return apperrors.Here(apperrors.InvalidToken)
 		}
 
 		output, err := handler(c.Request().Context(), &input, &user)

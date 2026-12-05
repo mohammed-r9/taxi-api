@@ -19,4 +19,11 @@ type errorInfo struct {
 	code    string
 	status  int
 	detail  string
+	loc     location
+}
+
+type location struct {
+	FileName     string
+	Line         int
+	FunctionName string
 }

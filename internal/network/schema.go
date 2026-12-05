@@ -1,6 +1,8 @@
 package network
 
 import (
+	"os"
+
 	"github.com/labstack/echo/v5"
 )
 
@@ -40,6 +42,9 @@ func WriteError(ctx *echo.Context, status int, code, msg string, err ...error) e
 	var detail any
 	if len(err) > 0 && err[0] != nil {
 		detail = err[0].Error()
+	}
+	if os.Getenv("IS_DEV") != "true" {
+		detail = ""
 	}
 	return ctx.JSON(status, ErrorResponse{
 		Message: msg,

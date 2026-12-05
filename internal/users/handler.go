@@ -33,7 +33,7 @@ func New(deps Deps) *Handler {
 func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*RegisterOutput, error) {
 	passwordHash, err := auth.HashPassword(in.Password)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	user, err := h.Store.CreateUser(ctx, db.CreateUserParams{
@@ -44,13 +44,13 @@ func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*RegisterOut
 		RoleID:   in.RoleID,
 	})
 	if db.IsUniqueViolation(err) {
-		return nil, apperrors.UniqueViolation
+		return nil, apperrors.Here(apperrors.UniqueViolation)
 	}
 	if db.IsForeignKeyViolation(err) {
-		return nil, apperrors.InvalidRole
+		return nil, apperrors.Here(apperrors.InvalidRole)
 	}
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	accessToken, err := auth.GenerateAccessToken(auth.UserAccessData{
@@ -58,11 +58,11 @@ func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*RegisterOut
 		RoleID: user.RoleID,
 	})
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	refreshToken, err := h.createRefreshToken(ctx, user.ID)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	return network.NewSuccessResponse(http.StatusCreated, AuthResponse{
@@ -76,10 +76,10 @@ func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*RegisterOut
 func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, error) {
 	user, err := h.Store.GetUserByEmail(ctx, strings.ToLower(strings.TrimSpace(in.Email)))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperrors.InvalidCredentials
+		return nil, apperrors.Here(apperrors.InvalidCredentials)
 	}
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	matches, err := auth.ComparePassword(auth.ComparePasswordParams{
@@ -87,10 +87,10 @@ func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, erro
 		StoredHash: user.Password,
 	})
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	if !matches {
-		return nil, apperrors.InvalidCredentials
+		return nil, apperrors.Here(apperrors.InvalidCredentials)
 	}
 
 	response := AuthResponse{
@@ -101,7 +101,7 @@ func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, erro
 	if user.TwoFaEnabled {
 		challenge, err := h.createMFAChallenge(user.ID)
 		if err != nil {
-			return nil, err
+			return nil, apperrors.Here(err)
 		}
 		response.MFARequired = true
 		response.ChallengeToken = challenge
@@ -111,12 +111,12 @@ func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, erro
 			RoleID: user.RoleID,
 		})
 		if err != nil {
-			return nil, err
+			return nil, apperrors.Here(err)
 		}
 		response.AccessToken = accessToken
 		refreshToken, err := h.createRefreshToken(ctx, user.ID)
 		if err != nil {
-			return nil, err
+			return nil, apperrors.Here(err)
 		}
 		response.RefreshToken = refreshToken
 	}
@@ -126,15 +126,15 @@ func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, erro
 
 func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) (*MeOutput, error) {
 	if in.UserID == 0 {
-		return nil, apperrors.InvalidToken
+		return nil, apperrors.Here(apperrors.InvalidToken)
 	}
 
 	user, err := h.Store.GetUserByID(ctx, in.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperrors.InvalidUserID
+		return nil, apperrors.Here(apperrors.InvalidUserID)
 	}
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	return network.NewSuccessResponse(http.StatusOK, userFromIDRow(user), "user retrieved"), nil
@@ -143,19 +143,19 @@ func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) 
 func (h *Handler) RefreshToken(ctx context.Context, i *RefreshInput) (*RefreshOutput, error) {
 	token, err := auth.ParseOpaqueToken(i.Token)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 	hash := token.Hash()
 	session, err := h.Store.GetUserSession(ctx, hash[:])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, apperrors.InvalidToken
+			return nil, apperrors.Here(apperrors.InvalidToken)
 		}
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	if time.Now().After(session.ExpiresAt) {
-		return nil, apperrors.ExpiredToken
+		return nil, apperrors.Here(apperrors.ExpiredToken)
 	}
 
 	accessToken, err := auth.GenerateAccessToken(auth.UserAccessData{
@@ -163,7 +163,7 @@ func (h *Handler) RefreshToken(ctx context.Context, i *RefreshInput) (*RefreshOu
 		RoleID: session.RoleID,
 	})
 	if err != nil {
-		return nil, err
+		return nil, apperrors.Here(err)
 	}
 
 	return network.NewSuccessResponse(http.StatusOK, RefreshResponse{Token: accessToken}, "token refreshed successfully"), nil
