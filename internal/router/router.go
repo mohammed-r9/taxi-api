@@ -6,6 +6,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/rides"
 	"github.com/mohammed-r9/taxi-api/internal/users"
+	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -13,6 +14,7 @@ import (
 type Deps struct {
 	Store    *db.Store
 	Redis    *redis.Client
+	Nats     *nats.Client
 	Validate *network.RequestValidator
 }
 
@@ -33,6 +35,7 @@ func Register(api *network.Api, deps Deps) {
 	rides.Register(api, rides.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
+		NATS:       deps.Nats,
 		Validator:  deps.Validate,
 		Middleware: mw,
 	})

@@ -17,7 +17,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.RequestRide,
-		mw.Auth("ride.create"),
+		mw.Auth(),
 		mw.RateLimit(network.Policy{
 			Attempts: 5,
 			Window:   2 * time.Minute,
@@ -29,5 +29,5 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.ConfirmRide,
-		mw.Auth("ride.create"))
+		mw.Auth())
 }

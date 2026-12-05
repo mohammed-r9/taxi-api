@@ -10,12 +10,14 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/network"
+	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/redis/go-redis/v9"
 )
 
 type Deps struct {
 	Store      *db.Store
 	Redis      *redis.Client
+	NATS       *nats.Client
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware
 }
@@ -104,7 +106,18 @@ func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *a
 		return nil, apperrors.Here(err)
 	}
 
-	// despatch ride in a nats jetstream later
+	err = publishRideDispatch(ctx, h.NATS, RideDispatchEvent{
+		RideID:      rideID,
+		UserID:      user.UserID,
+		Origin:      ride.Origin,
+		Destination: ride.Destination,
+		Fare:        ride.Fare,
+		ETA:         ride.ETA,
+	})
+	if err != nil {
+		return nil, apperrors.Here(err)
+	}
+
 	return network.NewSuccessResponse(http.StatusOK, ConfirmRideResponse{
 		RideID: rideID,
 		Status: "requested",

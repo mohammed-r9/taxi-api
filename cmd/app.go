@@ -15,17 +15,22 @@ import (
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/network"
+	"github.com/mohammed-r9/taxi-api/internal/rides"
 	"github.com/mohammed-r9/taxi-api/internal/router"
+	"github.com/mohammed-r9/taxi-api/nats"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/rs/zerolog"
 )
 
 const shutdownTimeout = 5 * time.Second
 
 type application struct {
-	addr   string
-	api    *network.Api
-	db     *pgxpool.Pool
-	logger *zerolog.Logger
+	addr     string
+	api      *network.Api
+	db       *pgxpool.Pool
+	nats     *nats.Client
+	dispatch jetstream.ConsumeContext
+	logger   *zerolog.Logger
 }
 
 func (a *application) run() error {
@@ -58,6 +63,16 @@ func (a *application) run() error {
 }
 
 func (a *application) shutdown() {
+	if a.dispatch != nil {
+		a.logger.Info().Msg("stopping ride dispatch consumer...")
+		a.dispatch.Stop()
+	}
+
+	if a.nats != nil {
+		a.logger.Info().Msg("draining nats connection...")
+		a.nats.Close()
+	}
+
 	if a.db != nil {
 		a.logger.Info().Msg("closing postgres pool...")
 		a.db.Close()
@@ -86,15 +101,32 @@ func (a *application) mount() {
 		Addr:     os.Getenv("REDIS_ADDR"),
 		Password: os.Getenv("REDIS_PASSWORD"),
 	})
+	natsClient, err := nats.Init(nats.Config{
+		URL:  os.Getenv("NATS_URL"),
+		Name: "taxi-api",
+	})
+	if err != nil {
+		logger.Fatal().Err(err).Msg("failed to initialize nats")
+	}
+	if err := rides.EnsureRideStream(context.Background(), natsClient.JS); err != nil {
+		logger.Fatal().Err(err).Msg("failed to ensure ride stream")
+	}
+	dispatch, err := rides.StartRideDispatchConsumer(context.Background(), natsClient.JS, logger)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("failed to start ride dispatch consumer")
+	}
 	store := db.NewStore(postgres)
 	validator := network.NewRequestValidator()
 
 	a.db = postgres
+	a.nats = natsClient
+	a.dispatch = dispatch
 	a.api = network.NewApi(e, validator)
 	a.api.Logger = logger
 	router.Register(a.api, router.Deps{
 		Store:    store,
 		Redis:    redisdb,
+		Nats:     natsClient,
 		Validate: validator,
 	})
 }
