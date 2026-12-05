@@ -1,7 +1,9 @@
 package nats
 
 import (
+	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	natsgo "github.com/nats-io/nats.go"
@@ -26,6 +28,9 @@ type Config struct {
 type Client struct {
 	Conn *natsgo.Conn
 	JS   jetstream.JetStream
+
+	mu        sync.Mutex
+	consumers []jetstream.ConsumeContext
 }
 
 func Init(cfg Config) (*Client, error) {
@@ -66,9 +71,50 @@ func Init(cfg Config) (*Client, error) {
 	return &Client{Conn: conn, JS: js}, nil
 }
 
+// creates the stream or updates it to match cfg
+func (c *Client) EnsureStream(ctx context.Context, cfg jetstream.StreamConfig) error {
+	if _, err := c.JS.CreateOrUpdateStream(ctx, cfg); err != nil {
+		return fmt.Errorf("ensure %s stream: %w", cfg.Name, err)
+	}
+	return nil
+}
+
+// creates/updates a durable consumer on stream and starts
+// handling its messages. It is stopped automatically by Close
+func (c *Client) Consume(
+	ctx context.Context,
+	stream string,
+	cfg jetstream.ConsumerConfig,
+	handler jetstream.MessageHandler,
+) error {
+	consumer, err := c.JS.CreateOrUpdateConsumer(ctx, stream, cfg)
+	if err != nil {
+		return fmt.Errorf("create %s consumer: %w", cfg.Durable, err)
+	}
+
+	cc, err := consumer.Consume(handler)
+	if err != nil {
+		return fmt.Errorf("start %s consumer: %w", cfg.Durable, err)
+	}
+
+	c.mu.Lock()
+	c.consumers = append(c.consumers, cc)
+	c.mu.Unlock()
+	return nil
+}
+
+// stops every consumer started with Consume, then drains the connection
 func (c *Client) Close() {
 	if c == nil || c.Conn == nil {
 		return
 	}
+
+	c.mu.Lock()
+	for _, cc := range c.consumers {
+		cc.Stop()
+	}
+	c.consumers = nil
+	c.mu.Unlock()
+
 	_ = c.Conn.Drain()
 }

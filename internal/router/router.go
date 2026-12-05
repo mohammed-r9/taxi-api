@@ -1,6 +1,8 @@
 package router
 
 import (
+	"context"
+
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/health"
 	"github.com/mohammed-r9/taxi-api/internal/network"
@@ -8,6 +10,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/users"
 	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/redis/go-redis/v9"
+	"github.com/rs/zerolog"
 )
 
 // Deps holds the shared dependencies passed to feature packages.
@@ -35,8 +38,22 @@ func Register(api *network.Api, deps Deps) {
 	rides.Register(api, rides.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
-		NATS:       deps.Nats,
+		JS:         deps.Nats.JS,
 		Validator:  deps.Validate,
 		Middleware: mw,
 	})
+}
+
+// sets up every feature's NATS streams and consumers
+func RegisterEvents(ctx context.Context, client *nats.Client, logger *zerolog.Logger) error {
+	features := []func(context.Context, *nats.Client, *zerolog.Logger) error{
+		rides.RegisterEvents,
+	}
+
+	for _, register := range features {
+		if err := register(ctx, client, logger); err != nil {
+			return err
+		}
+	}
+	return nil
 }
