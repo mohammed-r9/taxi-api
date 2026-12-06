@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
+	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -37,7 +38,7 @@ func missingRideQouteError(ctx context.Context, rdb *redis.Client, userID int64)
 	return apperrors.Here(apperrors.RideNotFound)
 }
 
-func newRideQuote(ctx context.Context, userID int64, origin, destination Location) (RideQoute, error) {
+func newRideQuote(ctx context.Context, userID int64, origin, destination geo.Location) (RideQoute, error) {
 	fare, err := CalculateFare(ctx, origin, destination)
 	if err != nil {
 		return RideQoute{}, apperrors.Here(err)

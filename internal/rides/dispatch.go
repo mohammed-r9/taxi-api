@@ -7,16 +7,17 @@ import (
 	"time"
 
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
+	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
 type RideDispatchEvent struct {
-	RideID      int64     `json:"ride_id"`
-	UserID      int64     `json:"user_id"`
-	Origin      Location  `json:"origin"`
-	Destination Location  `json:"destination"`
-	Fare        float64   `json:"fare"`
-	ETA         time.Time `json:"eta"`
+	RideID      int64        `json:"ride_id"`
+	UserID      int64        `json:"user_id"`
+	Origin      geo.Location `json:"origin"`
+	Destination geo.Location `json:"destination"`
+	Fare        float64      `json:"fare"`
+	ETA         time.Time    `json:"eta"`
 }
 
 func publishRideDispatch(ctx context.Context, js jetstream.JetStream, event RideDispatchEvent) error {

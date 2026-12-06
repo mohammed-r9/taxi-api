@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mohammed-r9/taxi-api/db"
+	"github.com/mohammed-r9/taxi-api/internal/drivers"
 	"github.com/mohammed-r9/taxi-api/internal/health"
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/rides"
@@ -30,6 +31,12 @@ func Register(api *network.Api, deps Deps) {
 
 	health.Register(api)
 	users.Register(api, users.Deps{
+		Store:      deps.Store,
+		Redis:      deps.Redis,
+		Validator:  deps.Validate,
+		Middleware: mw,
+	})
+	drivers.Register(api, drivers.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
 		Validator:  deps.Validate,

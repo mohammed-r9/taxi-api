@@ -3,27 +3,25 @@ package rides
 import (
 	"time"
 
+	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/mohammed-r9/taxi-api/internal/network"
 )
 
-type Location struct {
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-}
+type Location = geo.Location
 
 type RideQoute struct {
-	UserID      int64     `json:"user_id"`
-	QouteID     string    `json:"qoute_id"`
-	Origin      Location  `json:"origin"`
-	Destination Location  `json:"destination"`
-	Fare        float64   `json:"fare"`
-	CreatedAt   time.Time `json:"created_at"`
-	ETA         time.Time `json:"eta"`
+	UserID      int64        `json:"user_id"`
+	QouteID     string       `json:"qoute_id"`
+	Origin      geo.Location `json:"origin"`
+	Destination geo.Location `json:"destination"`
+	Fare        float64      `json:"fare"`
+	CreatedAt   time.Time    `json:"created_at"`
+	ETA         time.Time    `json:"eta"`
 }
 
 type RequestRideInput struct {
-	Origin      Location `json:"origin"`
-	Destination Location `json:"destination"`
+	Origin      geo.Location `json:"origin"`
+	Destination geo.Location `json:"destination"`
 }
 
 type ConfirmRideInput struct {

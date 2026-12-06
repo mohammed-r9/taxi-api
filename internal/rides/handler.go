@@ -31,8 +31,7 @@ func New(deps Deps) *Handler {
 }
 
 func (h *Handler) RequestRide(ctx context.Context, in *RequestRideInput, user *auth.UserAccessData) (*RequestRideOutput, error) {
-	isLocationValid := validLocation(in.Destination) && validLocation(in.Origin)
-	if !isLocationValid {
+	if !in.Origin.Valid() || !in.Destination.Valid() {
 		return nil, apperrors.Here(apperrors.InvalidLocation)
 	}
 
