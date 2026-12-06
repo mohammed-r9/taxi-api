@@ -2,8 +2,8 @@ package drivers
 
 import (
 	"context"
-	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
@@ -27,15 +27,15 @@ func New(deps Deps) *Handler {
 	return &Handler{Deps: deps}
 }
 
-const driverLocationKey = "driver:%v:location"
+const driverLocationsKey = "drivers:locations"
 
 func (h *Handler) UpdateLocation(ctx context.Context, in *UpdateLocationInput, user *auth.UserAccessData) (*UpdateLocationOutput, error) {
 	if !in.Location.Valid() {
 		return nil, apperrors.Here(apperrors.InvalidLocation)
 	}
-	key := fmt.Sprintf(driverLocationKey, user.UserID)
-	err := h.Redis.GeoAdd(ctx, key, &redis.GeoLocation{
-		Name:      key,
+
+	err := h.Redis.GeoAdd(ctx, driverLocationsKey, &redis.GeoLocation{
+		Name:      strconv.FormatInt(user.UserID, 10),
 		Longitude: in.Location.Longitude,
 		Latitude:  in.Location.Latitude,
 	}).Err()
@@ -43,7 +43,5 @@ func (h *Handler) UpdateLocation(ctx context.Context, in *UpdateLocationInput, u
 		return nil, apperrors.Here(err)
 	}
 
-	return network.NewSuccessResponse(http.StatusOK, UpdateLocationResponse{
-		OK: true,
-	}, "driver location updated"), nil
+	return network.NewSuccessResponse(http.StatusOK, struct{}{}, "driver location updated"), nil
 }

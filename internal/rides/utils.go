@@ -39,20 +39,18 @@ func missingRideQouteError(ctx context.Context, rdb *redis.Client, userID int64)
 }
 
 func newRideQuote(ctx context.Context, userID int64, origin, destination geo.Location) (RideQoute, error) {
-	fare, err := CalculateFare(ctx, origin, destination)
+	quote, err := CalculateFare(ctx, origin, destination)
 	if err != nil {
 		return RideQoute{}, apperrors.Here(err)
 	}
-
-	now := time.Now().UTC()
 
 	return RideQoute{
 		UserID:      userID,
 		Origin:      origin,
 		Destination: destination,
-		Fare:        fare,
+		Fare:        quote.Fare,
 		QouteID:     uuid.NewV4().String(),
-		CreatedAt:   now,
-		ETA:         now.Add(30 * time.Minute), // temp
+		CreatedAt:   time.Now().UTC(),
+		ETA:         quote.ETA,
 	}, nil
 }

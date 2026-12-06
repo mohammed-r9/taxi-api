@@ -9,8 +9,4 @@ type UpdateLocationInput struct {
 	Location geo.Location `json:"location"`
 }
 
-type UpdateLocationResponse struct {
-	OK bool `json:"ok"`
-}
-
-type UpdateLocationOutput = network.ResponseOutput[UpdateLocationResponse]
+type UpdateLocationOutput = network.ResponseOutput[struct{}]
