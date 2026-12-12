@@ -30,10 +30,12 @@ type Policy struct {
 type Middleware struct {
 	store *db.Store
 	rdb   *redis.Client
+	auth  *auth.Manager
+	dev   bool // include error details in responses
 }
 
-func NewMiddleware(store *db.Store, rdb *redis.Client) *Middleware {
-	return &Middleware{store: store, rdb: rdb}
+func NewMiddleware(store *db.Store, rdb *redis.Client, authManager *auth.Manager, dev bool) *Middleware {
+	return &Middleware{store: store, rdb: rdb, auth: authManager, dev: dev}
 }
 
 func (m *Middleware) Auth(permissions ...string) echo.MiddlewareFunc {
@@ -49,7 +51,7 @@ func (m *Middleware) Auth(permissions ...string) echo.MiddlewareFunc {
 				return apperrors.Here(apperrors.InvalidToken)
 			}
 
-			user, err := auth.ValidateAccessToken(token)
+			user, err := m.auth.ValidateAccessToken(token)
 			if err != nil {
 				return apperrors.Here(err)
 			}
@@ -88,6 +90,7 @@ func (m *Middleware) RateLimit(policy Policy, keyFunc RateLimitKeyFunc) echo.Mid
 
 				return WriteError(
 					c,
+					m.dev,
 					http.StatusInternalServerError,
 					"RATE_LIMIT_ERROR",
 					"failed to check rate limit",
@@ -104,6 +107,7 @@ func (m *Middleware) RateLimit(policy Policy, keyFunc RateLimitKeyFunc) echo.Mid
 
 				return WriteError(
 					c,
+					m.dev,
 					http.StatusInternalServerError,
 					"RATE_LIMIT_ERROR",
 					"failed to check rate limit",
@@ -120,6 +124,7 @@ func (m *Middleware) RateLimit(policy Policy, keyFunc RateLimitKeyFunc) echo.Mid
 
 					return WriteError(
 						c,
+						m.dev,
 						http.StatusInternalServerError,
 						"RATE_LIMIT_ERROR",
 						"failed to check rate limit",
@@ -131,6 +136,7 @@ func (m *Middleware) RateLimit(policy Policy, keyFunc RateLimitKeyFunc) echo.Mid
 			if storedCount > policy.Attempts {
 				return WriteError(
 					c,
+					m.dev,
 					http.StatusTooManyRequests,
 					"RATE_LIMIT_EXCEEDED",
 					"too many requests",

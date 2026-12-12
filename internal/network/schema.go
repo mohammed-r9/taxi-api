@@ -1,12 +1,10 @@
 package network
 
 import (
-	"os"
-
 	"github.com/labstack/echo/v5"
 )
 
-type ResponseOutput[T any] struct {
+type BaseResponse[T any] struct {
 	Message string `json:"message"`
 	Status  int    `json:"status"`
 	Success bool   `json:"success"`
@@ -29,8 +27,8 @@ func (e *ErrorResponse) GetStatus() int { return e.httpStatus }
 
 func (e *ErrorResponse) Unwrap() error { return e.cause }
 
-func NewSuccessResponse[T any](status int, data T, msg string) *ResponseOutput[T] {
-	return &ResponseOutput[T]{
+func NewSuccessResponse[T any](status int, data T, msg string) *BaseResponse[T] {
+	return &BaseResponse[T]{
 		Status:  status,
 		Message: msg,
 		Data:    data,
@@ -38,13 +36,11 @@ func NewSuccessResponse[T any](status int, data T, msg string) *ResponseOutput[T
 	}
 }
 
-func WriteError(ctx *echo.Context, status int, code, msg string, err ...error) error {
+// WriteError writes an error response; the error detail is only included when dev is true.
+func WriteError(ctx *echo.Context, dev bool, status int, code, msg string, err ...error) error {
 	var detail any
-	if len(err) > 0 && err[0] != nil {
+	if dev && len(err) > 0 && err[0] != nil {
 		detail = err[0].Error()
-	}
-	if os.Getenv("IS_DEV") != "true" {
-		detail = ""
 	}
 	return ctx.JSON(status, ErrorResponse{
 		Message: msg,

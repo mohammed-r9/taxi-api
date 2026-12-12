@@ -84,7 +84,7 @@ func ErrorHandler(logger *zerolog.Logger) echo.HTTPErrorHandler {
 			return
 		}
 
-		_ = WriteError(c, status, info.code, info.message)
+		_ = WriteError(c, false, status, info.code, info.message)
 	}
 }
 

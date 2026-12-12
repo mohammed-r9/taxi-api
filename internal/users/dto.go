@@ -2,8 +2,6 @@ package users
 
 import (
 	"time"
-
-	"github.com/mohammed-r9/taxi-api/internal/network"
 )
 
 type UserResponse struct {
@@ -34,18 +32,10 @@ type RegisterInput struct {
 	RoleID   int64  `json:"role_id" validate:"required,gt=0" minimum:"1"`
 }
 
-type RegisterOutput = network.ResponseOutput[AuthResponse]
-
 type LoginInput struct {
 	Email    string `json:"email" validate:"required,email" format:"email"`
 	Password string `json:"password" validate:"required" minLength:"1"`
 }
-
-type LoginOutput = network.ResponseOutput[AuthResponse]
-
-type MeOutput = network.ResponseOutput[UserResponse]
-
-type MFASetupOutput = network.ResponseOutput[MFASetupResponse]
 
 type MFASetupResponse struct {
 	Secret     string `json:"secret"`
@@ -55,8 +45,6 @@ type MFASetupResponse struct {
 type MFAEnableInput struct {
 	Code string `json:"code" validate:"required,len=6,numeric" minLength:"6" maxLength:"6" pattern:"^[0-9]{6}$"`
 }
-
-type MFAEnableOutput = network.ResponseOutput[MFAEnableResponse]
 
 type MFAEnableResponse struct {
 	Enabled bool `json:"enabled"`
@@ -70,10 +58,6 @@ type RefreshInput struct {
 	Token string `json:"token"`
 }
 
-type RefreshOutput = network.ResponseOutput[RefreshResponse]
-
 type RefreshResponse struct {
 	Token string `json:"access_token"`
 }
-
-type MFAVerifyOutput = network.ResponseOutput[AuthResponse]

@@ -2,19 +2,18 @@ package main
 
 import (
 	"fmt"
-	"os"
-
-	"github.com/joho/godotenv"
+	"log"
 )
 
 func main() {
-	godotenv.Load(".env")
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	cfg, err := loadEnv()
+	if err != nil {
+		log.Fatalf("invalid environment: %v", err)
 	}
+
 	app := application{
-		addr: fmt.Sprintf(":%s", port),
+		addr: fmt.Sprintf(":%s", cfg.Port),
+		env:  cfg,
 	}
 
 	app.mount()

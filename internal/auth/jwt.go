@@ -3,7 +3,6 @@ package auth
 import (
 	"errors"
 	"fmt"
-	"os"
 	"time"
 	"uuid"
 
@@ -41,14 +40,8 @@ type mfaChallengeClaims struct {
 	jwt.RegisteredClaims
 }
 
-func GenerateAccessToken(user UserAccessData) (string, error) {
-	secret := []byte(os.Getenv("JWT_SECRET"))
+func (m *Manager) GenerateAccessToken(user UserAccessData) (string, error) {
 	now := time.Now()
-
-	tokenExp := 15 * time.Minute
-	if os.Getenv("LOCAL") == "true" {
-		tokenExp = 15 * time.Hour
-	}
 
 	claims := userAccessClaims{
 		UserID:    user.UserID,
@@ -57,15 +50,15 @@ func GenerateAccessToken(user UserAccessData) (string, error) {
 		Audience:  jwt.ClaimStrings{tokenAudience},
 		Issuer:    tokenIssuer,
 		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(tokenExp)),
+		ExpiresAt: jwt.NewNumericDate(now.Add(m.accessTokenTTL)),
 	}
 
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(secret)
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.jwtSecret)
 }
 
-func ValidateAccessToken(tokenString string) (UserAccessData, error) {
+func (m *Manager) ValidateAccessToken(tokenString string) (UserAccessData, error) {
 	claims := &userAccessClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, claims, keyFunc, jwt.WithAudience(tokenAudience))
+	token, err := jwt.ParseWithClaims(tokenString, claims, m.keyFunc, jwt.WithAudience(tokenAudience))
 	if err != nil {
 		publicErr := error(apperrors.InvalidToken)
 		if errors.Is(err, jwt.ErrTokenExpired) {
@@ -92,7 +85,7 @@ func ValidateAccessToken(tokenString string) (UserAccessData, error) {
 	return claims.UserAccessData, nil
 }
 
-func GenerateMFAChallengeToken(userID int64) (string, string, error) {
+func (m *Manager) GenerateMFAChallengeToken(userID int64) (string, string, error) {
 	tokenID := uuid.NewV4().String()
 	now := time.Now()
 	claims := mfaChallengeClaims{
@@ -104,13 +97,13 @@ func GenerateMFAChallengeToken(userID int64) (string, string, error) {
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(MFAChallengeTTL)),
 	}
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(os.Getenv("JWT_SECRET")))
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.jwtSecret)
 	return token, tokenID, err
 }
 
-func ValidateMFAChallengeToken(tokenString string) (MFAChallengeData, error) {
+func (m *Manager) ValidateMFAChallengeToken(tokenString string) (MFAChallengeData, error) {
 	claims := &mfaChallengeClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, claims, keyFunc, jwt.WithAudience(tokenAudience))
+	token, err := jwt.ParseWithClaims(tokenString, claims, m.keyFunc, jwt.WithAudience(tokenAudience))
 	if err != nil || !token.Valid || claims.Scope != ScopeMFAChallenge || claims.UserID <= 0 || claims.ID == "" || claims.Issuer != tokenIssuer {
 		return MFAChallengeData{}, apperrors.InvalidChallengeToken
 	}

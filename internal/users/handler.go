@@ -18,6 +18,7 @@ import (
 type Deps struct {
 	Store      *db.Store
 	Redis      *redis.Client
+	Auth       *auth.Manager
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware
 }
@@ -30,7 +31,7 @@ func New(deps Deps) *Handler {
 	return &Handler{Deps: deps}
 }
 
-func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*RegisterOutput, error) {
+func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*network.BaseResponse[AuthResponse], error) {
 	passwordHash, err := auth.HashPassword(in.Password)
 	if err != nil {
 		return nil, apperrors.Here(err)
@@ -53,7 +54,7 @@ func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*RegisterOut
 		return nil, apperrors.Here(err)
 	}
 
-	accessToken, err := auth.GenerateAccessToken(auth.UserAccessData{
+	accessToken, err := h.Auth.GenerateAccessToken(auth.UserAccessData{
 		UserID: user.ID,
 		RoleID: user.RoleID,
 	})
@@ -73,7 +74,7 @@ func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*RegisterOut
 	}, "user registered"), nil
 }
 
-func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, error) {
+func (h *Handler) Login(ctx context.Context, in *LoginInput) (*network.BaseResponse[AuthResponse], error) {
 	user, err := h.Store.GetUserByEmail(ctx, strings.ToLower(strings.TrimSpace(in.Email)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperrors.Here(apperrors.InvalidCredentials)
@@ -106,7 +107,7 @@ func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, erro
 		response.MFARequired = true
 		response.ChallengeToken = challenge
 	} else {
-		accessToken, err := auth.GenerateAccessToken(auth.UserAccessData{
+		accessToken, err := h.Auth.GenerateAccessToken(auth.UserAccessData{
 			UserID: user.ID,
 			RoleID: user.RoleID,
 		})
@@ -124,7 +125,7 @@ func (h *Handler) Login(ctx context.Context, in *LoginInput) (*LoginOutput, erro
 	return network.NewSuccessResponse(http.StatusOK, response, "login successful"), nil
 }
 
-func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) (*MeOutput, error) {
+func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) (*network.BaseResponse[UserResponse], error) {
 	if in.UserID == 0 {
 		return nil, apperrors.Here(apperrors.InvalidToken)
 	}
@@ -140,7 +141,7 @@ func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) 
 	return network.NewSuccessResponse(http.StatusOK, userFromIDRow(user), "user retrieved"), nil
 }
 
-func (h *Handler) RefreshToken(ctx context.Context, i *RefreshInput) (*RefreshOutput, error) {
+func (h *Handler) RefreshToken(ctx context.Context, i *RefreshInput) (*network.BaseResponse[RefreshResponse], error) {
 	token, err := auth.ParseOpaqueToken(i.Token)
 	if err != nil {
 		return nil, apperrors.Here(err)
@@ -158,7 +159,7 @@ func (h *Handler) RefreshToken(ctx context.Context, i *RefreshInput) (*RefreshOu
 		return nil, apperrors.Here(apperrors.ExpiredToken)
 	}
 
-	accessToken, err := auth.GenerateAccessToken(auth.UserAccessData{
+	accessToken, err := h.Auth.GenerateAccessToken(auth.UserAccessData{
 		UserID: session.UserID,
 		RoleID: session.RoleID,
 	})

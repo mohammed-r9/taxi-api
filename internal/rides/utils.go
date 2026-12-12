@@ -38,8 +38,8 @@ func missingRideQouteError(ctx context.Context, rdb *redis.Client, userID int64)
 	return apperrors.Here(apperrors.RideNotFound)
 }
 
-func newRideQuote(ctx context.Context, userID int64, origin, destination geo.Location) (RideQoute, error) {
-	quote, err := CalculateFare(ctx, origin, destination)
+func newRideQuote(ctx context.Context, osrm *geo.OSRMClient, userID int64, origin, destination geo.Location) (RideQoute, error) {
+	quote, err := CalculateFare(ctx, osrm, origin, destination)
 	if err != nil {
 		return RideQoute{}, apperrors.Here(err)
 	}

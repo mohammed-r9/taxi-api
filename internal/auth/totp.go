@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"os"
 
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
@@ -33,15 +32,16 @@ func ValidateTOTP(userSecret, code string) bool {
 	return totp.Validate(code, userSecret)
 }
 
-func getEncryptionKey(keyVersion int) ([]byte, error) {
-	var encoded string
-	switch keyVersion {
-	case 1:
-		encoded = os.Getenv("MASTER_ENCRYPTION_KEY_V1")
-	default:
+func (m *Manager) encryptionKey(keyVersion int) ([]byte, error) {
+	key, ok := m.encryptionKeys[keyVersion]
+	if !ok {
 		return nil, fmt.Errorf("unknown encryption key version: %d", keyVersion)
 	}
+	return key, nil
+}
 
+// decodeEncryptionKey decodes a base64 AES-256 key.
+func decodeEncryptionKey(encoded string) ([]byte, error) {
 	key, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
 		return nil, fmt.Errorf("invalid encryption key encoding: %w", err)
@@ -62,8 +62,8 @@ func TotpURLFromSecret(secret, accountEmail string) string {
 	)
 }
 
-func EncryptOTPSecret(secret string, keyVersion int) (string, error) {
-	key, err := getEncryptionKey(keyVersion)
+func (m *Manager) EncryptOTPSecret(secret string, keyVersion int) (string, error) {
+	key, err := m.encryptionKey(keyVersion)
 	if err != nil {
 		return "", err
 	}
@@ -87,8 +87,8 @@ func EncryptOTPSecret(secret string, keyVersion int) (string, error) {
 	return base64.StdEncoding.EncodeToString(ciphertext), nil
 }
 
-func DecryptOTPSecret(ciphertextB64 string, keyVersion int) (string, error) {
-	key, err := getEncryptionKey(keyVersion)
+func (m *Manager) DecryptOTPSecret(ciphertextB64 string, keyVersion int) (string, error) {
+	key, err := m.encryptionKey(keyVersion)
 	if err != nil {
 		return "", err
 	}

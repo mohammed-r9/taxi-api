@@ -4,13 +4,20 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func config() *pgxpool.Config {
+type PostgresConfig struct {
+	User     string
+	Password string
+	Name     string
+	Host     string
+	Port     string
+}
+
+func config(cfg PostgresConfig) *pgxpool.Config {
 	const defaultMaxConns = int32(15)
 	const defaultMinConns = int32(5)
 	const defaultMaxConnLifetime = time.Hour
@@ -20,11 +27,11 @@ func config() *pgxpool.Config {
 
 	databaseURL := fmt.Sprintf(
 		"user=%s password=%s dbname=%s host=%s port=%s sslmode=disable",
-		os.Getenv("DB_USER"),
-		os.Getenv("DB_PASSWORD"),
-		os.Getenv("DB_NAME"),
-		os.Getenv("DB_HOST"),
-		os.Getenv("DB_PORT"),
+		cfg.User,
+		cfg.Password,
+		cfg.Name,
+		cfg.Host,
+		cfg.Port,
 	)
 
 	dbConfig, err := pgxpool.ParseConfig(databaseURL)
@@ -42,11 +49,11 @@ func config() *pgxpool.Config {
 	return dbConfig
 }
 
-func InitDB() *pgxpool.Pool {
+func InitDB(cfg PostgresConfig) *pgxpool.Pool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	connPool, err := pgxpool.NewWithConfig(ctx, config())
+	connPool, err := pgxpool.NewWithConfig(ctx, config(cfg))
 	if err != nil {
 		log.Fatalf("Error while creating connection to the database: %v", err)
 	}

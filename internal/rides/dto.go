@@ -4,10 +4,7 @@ import (
 	"time"
 
 	"github.com/mohammed-r9/taxi-api/internal/geo"
-	"github.com/mohammed-r9/taxi-api/internal/network"
 )
-
-type Location = geo.Location
 
 type RideQoute struct {
 	UserID      int64        `json:"user_id"`
@@ -35,12 +32,8 @@ type ConfirmRideResponse struct {
 	ETA    time.Time `json:"eta"`
 }
 
-type ConfirmRideOutput = network.ResponseOutput[ConfirmRideResponse]
-
 type RequestRideResponse struct {
 	QouteID string    `json:"qoute_id"`
 	Fare    float64   `json:"fare"`
 	ETA     time.Time `json:"eta"`
 }
-
-type RequestRideOutput = network.ResponseOutput[RequestRideResponse]

@@ -17,7 +17,7 @@ func TestUsersRoutesAreRegistered(t *testing.T) {
 	e := echo.New()
 	api := network.NewApi(e, network.NewRequestValidator())
 	api.Init()
-	users.Register(api, users.Deps{Middleware: network.NewMiddleware(nil, nil)})
+	users.Register(api, users.Deps{Middleware: network.NewMiddleware(nil, nil, nil, false)})
 
 	recorder := httptest.NewRecorder()
 	e.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/docs/openapi.json", nil))

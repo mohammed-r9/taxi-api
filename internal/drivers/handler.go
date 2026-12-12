@@ -29,7 +29,7 @@ func New(deps Deps) *Handler {
 
 const driverLocationsKey = "drivers:locations"
 
-func (h *Handler) UpdateLocation(ctx context.Context, in *UpdateLocationInput, user *auth.UserAccessData) (*UpdateLocationOutput, error) {
+func (h *Handler) UpdateLocation(ctx context.Context, in *UpdateLocationInput, user *auth.UserAccessData) (*network.BaseResponse[struct{}], error) {
 	if !in.Location.Valid() {
 		return nil, apperrors.Here(apperrors.InvalidLocation)
 	}

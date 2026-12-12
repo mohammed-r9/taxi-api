@@ -9,6 +9,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
+	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/redis/go-redis/v9"
@@ -18,6 +19,7 @@ type Deps struct {
 	Store      *db.Store
 	Redis      *redis.Client
 	JS         jetstream.JetStream
+	OSRM       *geo.OSRMClient
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware
 }
@@ -30,7 +32,7 @@ func New(deps Deps) *Handler {
 	return &Handler{Deps: deps}
 }
 
-func (h *Handler) RequestRide(ctx context.Context, in *RequestRideInput, user *auth.UserAccessData) (*RequestRideOutput, error) {
+func (h *Handler) RequestRide(ctx context.Context, in *RequestRideInput, user *auth.UserAccessData) (*network.BaseResponse[RequestRideResponse], error) {
 	if !in.Origin.Valid() || !in.Destination.Valid() {
 		return nil, apperrors.Here(apperrors.InvalidLocation)
 	}
@@ -44,7 +46,7 @@ func (h *Handler) RequestRide(ctx context.Context, in *RequestRideInput, user *a
 		return nil, apperrors.Here(apperrors.UserAlreadyOnRide)
 	}
 
-	ride, err := newRideQuote(ctx, user.UserID, in.Origin, in.Destination)
+	ride, err := newRideQuote(ctx, h.OSRM, user.UserID, in.Origin, in.Destination)
 	if err != nil {
 		return nil, apperrors.Here(err)
 	}
@@ -65,7 +67,7 @@ func (h *Handler) RequestRide(ctx context.Context, in *RequestRideInput, user *a
 	}, "ride initialized successfully"), nil
 }
 
-func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *auth.UserAccessData) (*ConfirmRideOutput, error) {
+func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *auth.UserAccessData) (*network.BaseResponse[ConfirmRideResponse], error) {
 	rideQouteJson, err := h.Redis.GetDel(ctx, rideQouteKey(user.UserID)).Result()
 	if errors.Is(err, redis.Nil) {
 		return nil, missingRideQouteError(ctx, h.Redis, user.UserID)

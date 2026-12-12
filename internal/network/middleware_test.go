@@ -2,6 +2,7 @@ package network
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -15,13 +16,13 @@ import (
 type authTestOutput string
 
 func TestAuthPopulatesHandlerContext(t *testing.T) {
-	t.Setenv("JWT_SECRET", "test-secret")
+	authManager := newTestAuthManager(t)
 
 	e := echo.New()
 	api := NewApi(e, NewRequestValidator())
 	api.Init()
 
-	token, err := auth.GenerateAccessToken(auth.UserAccessData{UserID: 42, RoleID: 2})
+	token, err := authManager.GenerateAccessToken(auth.UserAccessData{UserID: 42, RoleID: 2})
 	require.NoError(t, err)
 
 	api.Handle(http.MethodGet, "/protected", Route{
@@ -37,7 +38,7 @@ func TestAuthPopulatesHandlerContext(t *testing.T) {
 		}
 		output := authTestOutput("ok")
 		return &output, nil
-	}, NewMiddleware(nil, nil).Auth())
+	}, NewMiddleware(nil, nil, authManager, false).Auth())
 
 	request := httptest.NewRequest(http.MethodGet, "/protected", nil)
 	request.Header.Set("Authorization", "Bearer "+token)
@@ -48,13 +49,13 @@ func TestAuthPopulatesHandlerContext(t *testing.T) {
 }
 
 func TestHandleInjectsUserAccess(t *testing.T) {
-	t.Setenv("JWT_SECRET", "test-secret")
+	authManager := newTestAuthManager(t)
 
 	e := echo.New()
 	api := NewApi(e, NewRequestValidator())
 	api.Init()
 
-	token, err := auth.GenerateAccessToken(auth.UserAccessData{UserID: 42, RoleID: 2})
+	token, err := authManager.GenerateAccessToken(auth.UserAccessData{UserID: 42, RoleID: 2})
 	require.NoError(t, err)
 
 	api.HandleAuthed(http.MethodGet, "/protected-injected", Route{
@@ -65,7 +66,7 @@ func TestHandleInjectsUserAccess(t *testing.T) {
 		}
 		output := authTestOutput("ok")
 		return &output, nil
-	}, NewMiddleware(nil, nil).Auth())
+	}, NewMiddleware(nil, nil, authManager, false).Auth())
 
 	request := httptest.NewRequest(http.MethodGet, "/protected-injected", nil)
 	request.Header.Set("Authorization", "Bearer "+token)
@@ -85,10 +86,20 @@ func TestAuthRejectsMissingHeader(t *testing.T) {
 	}, func(context.Context, *struct{}) (*authTestOutput, error) {
 		output := authTestOutput("ok")
 		return &output, nil
-	}, NewMiddleware(nil, nil).Auth())
+	}, NewMiddleware(nil, nil, newTestAuthManager(t), false).Auth())
 
 	recorder := httptest.NewRecorder()
 	e.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/protected", nil))
 
 	require.Equal(t, http.StatusUnauthorized, recorder.Code)
+}
+
+func newTestAuthManager(t *testing.T) *auth.Manager {
+	t.Helper()
+	m, err := auth.NewManager(auth.Config{
+		JWTSecret:      "test-secret",
+		EncryptionKeys: map[int]string{auth.CurrentTOTPKeyVersion: base64.StdEncoding.EncodeToString(make([]byte, 32))},
+	})
+	require.NoError(t, err)
+	return m
 }

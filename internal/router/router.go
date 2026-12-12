@@ -4,7 +4,9 @@ import (
 	"context"
 
 	"github.com/mohammed-r9/taxi-api/db"
+	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/drivers"
+	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/mohammed-r9/taxi-api/internal/health"
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/rides"
@@ -20,6 +22,9 @@ type Deps struct {
 	Redis    *redis.Client
 	Nats     *nats.Client
 	Validate *network.RequestValidator
+	Auth     *auth.Manager
+	OSRM     *geo.OSRMClient
+	IsDev    bool
 }
 
 // Register initializes the HTTP engine and wires every feature's routes.
@@ -27,12 +32,13 @@ type Deps struct {
 func Register(api *network.Api, deps Deps) {
 	api.Init()
 
-	mw := network.NewMiddleware(deps.Store, deps.Redis)
+	mw := network.NewMiddleware(deps.Store, deps.Redis, deps.Auth, deps.IsDev)
 
 	health.Register(api)
 	users.Register(api, users.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
+		Auth:       deps.Auth,
 		Validator:  deps.Validate,
 		Middleware: mw,
 	})
@@ -46,6 +52,7 @@ func Register(api *network.Api, deps Deps) {
 		Store:      deps.Store,
 		Redis:      deps.Redis,
 		JS:         deps.Nats.JS,
+		OSRM:       deps.OSRM,
 		Validator:  deps.Validate,
 		Middleware: mw,
 	})

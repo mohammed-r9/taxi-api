@@ -23,8 +23,8 @@ type FareQuote struct {
 	DurationSeconds float64
 }
 
-func CalculateFare(ctx context.Context, origin, destination geo.Location) (FareQuote, error) {
-	route, err := geo.CalculateRoute(ctx, origin, destination)
+func CalculateFare(ctx context.Context, osrm *geo.OSRMClient, origin, destination geo.Location) (FareQuote, error) {
+	route, err := osrm.CalculateRoute(ctx, origin, destination)
 	if err != nil {
 		return FareQuote{}, apperrors.Here(err)
 	}

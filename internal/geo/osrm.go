@@ -6,13 +6,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 )
 
-func baseOSRM() string {
-	return os.Getenv("BASE_OSRM_URL")
+type OSRMClient struct {
+	baseURL string
+	http    *http.Client
+}
+
+func NewOSRMClient(baseURL string, httpClient *http.Client) *OSRMClient {
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+	return &OSRMClient{baseURL: baseURL, http: httpClient}
 }
 
 type RouteResponse struct {
@@ -36,15 +43,14 @@ type Leg struct {
 	Distance float64 `json:"distance"`
 }
 
-func CalculateRoute(ctx context.Context, origin Location, destination Location) (RouteResponse, error) {
-	baseURL := baseOSRM()
+func (c *OSRMClient) CalculateRoute(ctx context.Context, origin Location, destination Location) (RouteResponse, error) {
 	coords := fmt.Sprintf("%f,%f;%f,%f",
 		origin.Longitude,
 		origin.Latitude,
 		destination.Longitude,
 		destination.Latitude,
 	)
-	URL, err := url.JoinPath(baseURL, "route/v1/driving", coords)
+	URL, err := url.JoinPath(c.baseURL, "route/v1/driving", coords)
 
 	if err != nil {
 		return RouteResponse{}, apperrors.Here(err)
@@ -55,7 +61,7 @@ func CalculateRoute(ctx context.Context, origin Location, destination Location) 
 		return RouteResponse{}, apperrors.Here(err)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.http.Do(req)
 	if err != nil {
 		return RouteResponse{}, apperrors.Here(err)
 	}
