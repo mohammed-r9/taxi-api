@@ -23,7 +23,10 @@ build:
     @go build -o bin/app ./cmd
 
 live:
-    @watchexec --restart -- go run ./cmd/*.go
+    @watchexec --restart --exts go,mod,sum -- go run ./cmd
+
+live-docker:
+    @docker compose watch
 
 generate:
     @sqlc generate
