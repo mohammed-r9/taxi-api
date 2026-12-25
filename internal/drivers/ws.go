@@ -131,6 +131,11 @@ func (h *Hub) handleCandidates(data []byte) {
 		return
 	}
 
+	h.logger.Info().
+		Int64("ride_id", event.RideID).
+		Int("drivers", len(event.DriverIDs)).
+		Msg("ride candidates event received")
+
 	payload, err := json.Marshal(event.RideOffer)
 	if err != nil {
 		h.logger.Error().Err(err).Msg("failed to marshal ride offer")
@@ -208,6 +213,7 @@ func (h *Handler) ConnectWS(c *echo.Context) error {
 	}
 
 	client := h.Hub.add(userID, conn)
+	h.Hub.logger.Info().Int64("driver_id", userID).Msg("driver websocket connected")
 	defer func() {
 		h.Hub.remove(userID, client)
 		_ = conn.Close()

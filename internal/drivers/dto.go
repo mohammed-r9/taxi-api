@@ -11,3 +11,7 @@ type UpdateLocationInput struct {
 type WSTicketResponse struct {
 	Ticket string `json:"ticket"`
 }
+
+type ConnectWSInput struct {
+	Ticket string `query:"ticket" validate:"required" description:"one-time websocket ticket"`
+}

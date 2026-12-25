@@ -61,6 +61,18 @@ func (api *Api) HandleAuthed[I, O, U any](
 	api.Engine.Add(method, path, api.wrapAuthed(route, handler), middleware...)
 }
 
+// registers an unwrapped Echo handler while still documenting it in OpenAPI
+func (api *Api) HandleRaw[I, O any](
+	method string,
+	path string,
+	route Route,
+	handler echo.HandlerFunc,
+	middleware ...echo.MiddlewareFunc,
+) {
+	api.registerOperation(method, path, route, reflect.TypeFor[I](), reflect.TypeFor[O]())
+	api.Engine.Add(method, path, handler, middleware...)
+}
+
 func (api *Api) wrap[I, O any](route Route, handler Handler[I, O]) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		var input I

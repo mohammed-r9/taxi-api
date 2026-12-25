@@ -2,6 +2,7 @@ package drivers
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/mohammed-r9/taxi-api/internal/network"
 )
@@ -22,7 +23,15 @@ func Register(api *network.Api, deps Deps) {
 		Summary: "Create Driver WebSocket Ticket",
 		Tag:     "Drivers",
 		Status:  http.StatusOK,
-	}, h.CreateWSTicket, mw.Auth("driver.notifications.read"))
+	}, h.CreateWSTicket, mw.Auth("driver.notifications.read"), mw.RateLimit(network.Policy{
+		Attempts: 10,
+		Window:   time.Minute,
+	}, network.RateLimitByUserID))
 
-	api.Engine.Add(http.MethodGet, "/api/v1/drivers/ws", h.ConnectWS)
+	api.HandleRaw[ConnectWSInput, struct{}](http.MethodGet, "/api/v1/drivers/ws", network.Route{
+		ID:      "connectDriverWebSocket",
+		Summary: "Connect Driver WebSocket",
+		Tag:     "Drivers",
+		Status:  http.StatusSwitchingProtocols,
+	}, h.ConnectWS)
 }

@@ -1,6 +1,9 @@
 -- name: CreateUser :one
 INSERT INTO users (email, name, username, password, role_id)
-VALUES (@email, @name, @username, @password, @role_id)
+SELECT @email, @name, @username, @password, r.id
+FROM roles r
+WHERE r.name = @role_name
+  AND r.deleted_at IS NULL
 RETURNING id, email, name, username, role_id, two_fa_enabled, verified_at, created_at, updated_at;
 
 -- name: GetUserByEmail :one

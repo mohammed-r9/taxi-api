@@ -29,7 +29,7 @@ type RegisterInput struct {
 	Name     string `json:"name" validate:"required,min=2,max=100" minLength:"2" maxLength:"100"`
 	Username string `json:"username" validate:"required,min=3,max=32" minLength:"3" maxLength:"32"`
 	Password string `json:"password" validate:"required,min=8,max=128" minLength:"8" maxLength:"128"`
-	RoleID   int64  `json:"role_id" validate:"required,gt=0" minimum:"1"`
+	UserType string `json:"user_type" validate:"required,oneof=driver customer"`
 }
 
 type LoginInput struct {

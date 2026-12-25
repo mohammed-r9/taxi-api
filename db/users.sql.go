@@ -34,7 +34,10 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, name, username, password, role_id)
-VALUES ($1, $2, $3, $4, $5)
+SELECT $1, $2, $3, $4, r.id
+FROM roles r
+WHERE r.name = $5
+  AND r.deleted_at IS NULL
 RETURNING id, email, name, username, role_id, two_fa_enabled, verified_at, created_at, updated_at
 `
 
@@ -43,7 +46,7 @@ type CreateUserParams struct {
 	Name     string `json:"name"`
 	Username string `json:"username"`
 	Password string `json:"password"`
-	RoleID   int64  `json:"role_id"`
+	RoleName string `json:"role_name"`
 }
 
 type CreateUserRow struct {
@@ -64,7 +67,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		arg.Name,
 		arg.Username,
 		arg.Password,
-		arg.RoleID,
+		arg.RoleName,
 	)
 	var i CreateUserRow
 	err := row.Scan(

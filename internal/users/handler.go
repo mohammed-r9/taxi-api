@@ -42,13 +42,13 @@ func (h *Handler) Register(ctx context.Context, in *RegisterInput) (*network.Bas
 		Name:     strings.TrimSpace(in.Name),
 		Username: strings.ToLower(strings.TrimSpace(in.Username)),
 		Password: passwordHash,
-		RoleID:   in.RoleID,
+		RoleName: in.UserType,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperrors.Here(apperrors.InvalidRole)
+	}
 	if db.IsUniqueViolation(err) {
 		return nil, apperrors.Here(apperrors.UniqueViolation)
-	}
-	if db.IsForeignKeyViolation(err) {
-		return nil, apperrors.Here(apperrors.InvalidRole)
 	}
 	if err != nil {
 		return nil, apperrors.Here(err)
