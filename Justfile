@@ -50,3 +50,6 @@ db-create name:
 
 test:
 	@go test ./... -v
+
+test-integration:
+	@go test -count=1 -tags=integration ./integration/... -v

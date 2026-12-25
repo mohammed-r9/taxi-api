@@ -21,7 +21,7 @@ import (
 
 const (
 	completionMaxDistanceMeters = 100
-	acceptMaxDistanceMeters     = 5000
+	acceptMaxDistanceMeters     = 2500
 )
 
 type Deps struct {

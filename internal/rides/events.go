@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	dispatchSearchRings = 6
+	dispatchSearchRings = 2
 	dispatchMaxDrivers  = 10
 	dispatchTimeout     = 10 * time.Second
 )
