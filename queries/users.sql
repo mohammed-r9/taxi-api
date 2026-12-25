@@ -37,6 +37,19 @@ FROM users
 WHERE id = @id
   AND deleted_at IS NULL;
 
+-- name: GetUserProfile :one
+SELECT id,
+       email,
+       name,
+       username,
+       role_id,
+       two_fa_enabled,
+       verified_at,
+       created_at
+FROM users
+WHERE id = @id
+  AND deleted_at IS NULL;
+
 -- name: SetUserTOTPSecret :exec
 UPDATE users
 SET two_fa_secret             = @two_fa_secret,

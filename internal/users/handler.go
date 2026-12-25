@@ -16,7 +16,7 @@ import (
 )
 
 type Deps struct {
-	Store      *db.Store
+	Store      db.Querier
 	Redis      *redis.Client
 	Auth       *auth.Manager
 	Validator  *network.RequestValidator
@@ -130,7 +130,7 @@ func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) 
 		return nil, apperrors.Here(apperrors.InvalidToken)
 	}
 
-	user, err := h.Store.GetUserByID(ctx, in.UserID)
+	user, err := h.Store.GetUserProfile(ctx, in.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperrors.Here(apperrors.InvalidUserID)
 	}
@@ -138,7 +138,7 @@ func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) 
 		return nil, apperrors.Here(err)
 	}
 
-	return network.NewSuccessResponse(http.StatusOK, userFromIDRow(user), "user retrieved"), nil
+	return network.NewSuccessResponse(http.StatusOK, userFromProfileRow(user), "user retrieved"), nil
 }
 
 func (h *Handler) RefreshToken(ctx context.Context, i *RefreshInput) (*network.BaseResponse[RefreshResponse], error) {
@@ -197,6 +197,19 @@ func userFromEmailRow(row db.GetUserByEmailRow) UserResponse {
 }
 
 func userFromIDRow(row db.GetUserByIDRow) UserResponse {
+	return UserResponse{
+		ID:           row.ID,
+		Email:        row.Email,
+		Name:         row.Name,
+		Username:     row.Username,
+		RoleID:       row.RoleID,
+		TwoFAEnabled: row.TwoFaEnabled,
+		VerifiedAt:   row.VerifiedAt,
+		CreatedAt:    row.CreatedAt,
+	}
+}
+
+func userFromProfileRow(row db.GetUserProfileRow) UserResponse {
 	return UserResponse{
 		ID:           row.ID,
 		Email:        row.Email,

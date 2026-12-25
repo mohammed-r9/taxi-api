@@ -13,7 +13,7 @@ import (
 )
 
 type Deps struct {
-	Store      *db.Store
+	Store      db.Querier
 	Redis      *redis.Client
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware

@@ -76,5 +76,4 @@ func (t OpaqueToken) Equal(other OpaqueToken) bool {
 // IsZero reports whether the token is the zero value
 func (t OpaqueToken) IsZero() bool {
 	return t == OpaqueToken{}
-
 }

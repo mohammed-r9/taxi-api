@@ -18,7 +18,7 @@ import (
 
 // Deps holds the shared dependencies passed to feature packages.
 type Deps struct {
-	Store    *db.Store
+	Store    db.Querier
 	Redis    *redis.Client
 	Nats     *nats.Client
 	Validate *network.RequestValidator

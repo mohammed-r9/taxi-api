@@ -16,7 +16,7 @@ import (
 )
 
 type Deps struct {
-	Store      *db.Store
+	Store      db.Querier
 	Redis      *redis.Client
 	JS         jetstream.JetStream
 	OSRM       *geo.OSRMClient
@@ -89,7 +89,7 @@ func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *a
 		return nil, apperrors.Here(apperrors.RideNotFound)
 	}
 
-	rideID, err := h.Store.Queries.CreateRide(ctx, db.CreateRideParams{
+	rideID, err := h.Store.CreateRide(ctx, db.CreateRideParams{
 		CustomerID:             user.UserID,
 		Fare:                   ride.Fare,
 		OriginLatitude:         ride.Origin.Latitude,

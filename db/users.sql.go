@@ -198,6 +198,47 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (GetUserByIDRow, er
 	return i, err
 }
 
+const getUserProfile = `-- name: GetUserProfile :one
+SELECT id,
+       email,
+       name,
+       username,
+       role_id,
+       two_fa_enabled,
+       verified_at,
+       created_at
+FROM users
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+type GetUserProfileRow struct {
+	ID           int64      `json:"id"`
+	Email        string     `json:"email"`
+	Name         string     `json:"name"`
+	Username     string     `json:"username"`
+	RoleID       int64      `json:"role_id"`
+	TwoFaEnabled bool       `json:"two_fa_enabled"`
+	VerifiedAt   *time.Time `json:"verified_at"`
+	CreatedAt    *time.Time `json:"created_at"`
+}
+
+func (q *Queries) GetUserProfile(ctx context.Context, id int64) (GetUserProfileRow, error) {
+	row := q.db.QueryRow(ctx, getUserProfile, id)
+	var i GetUserProfileRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.Username,
+		&i.RoleID,
+		&i.TwoFaEnabled,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getUserSession = `-- name: GetUserSession :one
 SELECT
    	s.user_id,

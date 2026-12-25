@@ -16,6 +16,7 @@ type Querier interface {
 	GetRolePermissions(ctx context.Context, roleID int64) ([]string, error)
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserByID(ctx context.Context, id int64) (GetUserByIDRow, error)
+	GetUserProfile(ctx context.Context, id int64) (GetUserProfileRow, error)
 	GetUserSession(ctx context.Context, refreshToken []byte) (GetUserSessionRow, error)
 	SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretParams) error
 }

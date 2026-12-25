@@ -17,24 +17,19 @@ import (
 	"github.com/rs/zerolog"
 )
 
-const (
-	rolePermissionsCachePrefix = "rbac:v1:role:permissions:"
-	rolePermissionsCacheTTL    = 5 * time.Minute
-)
-
 type Policy struct {
 	Attempts int64
 	Window   time.Duration
 }
 
 type Middleware struct {
-	store *db.Store
+	store db.Querier
 	rdb   *redis.Client
 	auth  *auth.Manager
 	dev   bool // include error details in responses
 }
 
-func NewMiddleware(store *db.Store, rdb *redis.Client, authManager *auth.Manager, dev bool) *Middleware {
+func NewMiddleware(store db.Querier, rdb *redis.Client, authManager *auth.Manager, dev bool) *Middleware {
 	return &Middleware{store: store, rdb: rdb, auth: authManager, dev: dev}
 }
 
@@ -149,21 +144,6 @@ func (m *Middleware) RateLimit(policy Policy, keyFunc RateLimitKeyFunc) echo.Mid
 }
 
 func (m *Middleware) rolePermissions(ctx context.Context, roleID int64) ([]string, error) {
-	key := rolePermissionsCacheKey(roleID)
-
-	if m.rdb != nil {
-		cached, err := m.rdb.SMembers(ctx, key).Result()
-		if err == nil && len(cached) > 0 {
-			return cached, nil
-		}
-		if err != nil && !errors.Is(err, redis.Nil) {
-			zerolog.Ctx(ctx).Warn().
-				Err(err).
-				Int64("role_id", roleID).
-				Msg("failed to read role permissions from cache")
-		}
-	}
-
 	if m.store == nil {
 		return nil, errors.New("rbac: permission store is not configured")
 	}
@@ -173,31 +153,5 @@ func (m *Middleware) rolePermissions(ctx context.Context, roleID int64) ([]strin
 		return nil, fmt.Errorf("get role permissions: %w", err)
 	}
 
-	if m.rdb != nil && len(permissions) > 0 {
-		if err := cacheRolePermissions(ctx, m.rdb, key, permissions); err != nil {
-			zerolog.Ctx(ctx).Warn().
-				Err(err).
-				Int64("role_id", roleID).
-				Msg("failed to cache role permissions")
-		}
-	}
-
 	return permissions, nil
-}
-
-func cacheRolePermissions(ctx context.Context, rdb *redis.Client, key string, permissions []string) error {
-	members := make([]interface{}, len(permissions))
-	for i, permission := range permissions {
-		members[i] = permission
-	}
-
-	if err := rdb.SAdd(ctx, key, members...).Err(); err != nil {
-		return apperrors.Here(err)
-	}
-
-	return rdb.Expire(ctx, key, rolePermissionsCacheTTL).Err()
-}
-
-func rolePermissionsCacheKey(roleID int64) string {
-	return rolePermissionsCachePrefix + strconv.FormatInt(roleID, 10)
 }

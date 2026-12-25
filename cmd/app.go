@@ -18,6 +18,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/mohammed-r9/taxi-api/internal/network"
+	"github.com/mohammed-r9/taxi-api/internal/repository"
 	"github.com/mohammed-r9/taxi-api/internal/router"
 	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/rs/zerolog"
@@ -56,6 +57,9 @@ func (a *application) run() error {
 	a.logger.Info().Str("addr", a.addr).Msg("server started")
 
 	err := server.Start(ctx, a.api.Engine)
+	if err != nil {
+		a.logger.Err(err).Msg("error starting the server")
+	}
 
 	if ctx.Err() != nil {
 		a.logger.Info().Msg("shutdown signal received")
@@ -118,7 +122,7 @@ func (a *application) mount() {
 	if err := router.RegisterEvents(context.Background(), natsClient, logger); err != nil {
 		logger.Fatal().Err(err).Msg("failed to register events")
 	}
-	store := db.NewStore(postgres)
+	store := repository.NewCachedQuerier(db.NewStore(postgres), repository.NewRedisCache(redisdb))
 	validator := network.NewRequestValidator()
 
 	a.db = postgres
