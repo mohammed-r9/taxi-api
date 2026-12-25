@@ -10,6 +10,78 @@ import (
 	"time"
 )
 
+const assignRideDriver = `-- name: AssignRideDriver :execrows
+UPDATE rides
+SET driver_id    = $1,
+    status       = 'driver_assigned',
+    accepted_at  = CURRENT_TIMESTAMP
+WHERE id = $2
+  AND status = 'requested'
+  AND driver_id IS NULL
+  AND deleted_at IS NULL
+`
+
+type AssignRideDriverParams struct {
+	DriverID *int64 `json:"driver_id"`
+	RideID   int64  `json:"ride_id"`
+}
+
+func (q *Queries) AssignRideDriver(ctx context.Context, arg AssignRideDriverParams) (int64, error) {
+	result, err := q.db.Exec(ctx, assignRideDriver, arg.DriverID, arg.RideID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cancelRide = `-- name: CancelRide :execrows
+UPDATE rides
+SET status              = 'cancelled',
+    cancelled_at        = CURRENT_TIMESTAMP,
+    cancelled_by        = $1,
+    cancellation_reason = $2
+WHERE id = $3
+  AND status IN ('requested', 'driver_assigned', 'driver_arrived', 'in_progress')
+  AND deleted_at IS NULL
+`
+
+type CancelRideParams struct {
+	CancelledBy        *int64  `json:"cancelled_by"`
+	CancellationReason *string `json:"cancellation_reason"`
+	ID                 int64   `json:"id"`
+}
+
+func (q *Queries) CancelRide(ctx context.Context, arg CancelRideParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelRide, arg.CancelledBy, arg.CancellationReason, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const completeRide = `-- name: CompleteRide :execrows
+UPDATE rides
+SET status       = 'completed',
+    completed_at = CURRENT_TIMESTAMP
+WHERE id = $1
+  AND driver_id = $2
+  AND status IN ('driver_assigned', 'driver_arrived', 'in_progress')
+  AND deleted_at IS NULL
+`
+
+type CompleteRideParams struct {
+	ID       int64  `json:"id"`
+	DriverID *int64 `json:"driver_id"`
+}
+
+func (q *Queries) CompleteRide(ctx context.Context, arg CompleteRideParams) (int64, error) {
+	result, err := q.db.Exec(ctx, completeRide, arg.ID, arg.DriverID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createRide = `-- name: CreateRide :one
 INSERT INTO rides (
 	customer_id,
@@ -50,4 +122,45 @@ func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (int64, 
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getRide = `-- name: GetRide :one
+SELECT id,
+       customer_id,
+       driver_id,
+       status::text AS status,
+       ST_Y(origin::geometry)::double precision AS origin_latitude,
+       ST_X(origin::geometry)::double precision AS origin_longitude,
+       ST_Y(destination::geometry)::double precision AS destination_latitude,
+       ST_X(destination::geometry)::double precision AS destination_longitude
+FROM rides
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+type GetRideRow struct {
+	ID                   int64   `json:"id"`
+	CustomerID           int64   `json:"customer_id"`
+	DriverID             *int64  `json:"driver_id"`
+	Status               string  `json:"status"`
+	OriginLatitude       float64 `json:"origin_latitude"`
+	OriginLongitude      float64 `json:"origin_longitude"`
+	DestinationLatitude  float64 `json:"destination_latitude"`
+	DestinationLongitude float64 `json:"destination_longitude"`
+}
+
+func (q *Queries) GetRide(ctx context.Context, id int64) (GetRideRow, error) {
+	row := q.db.QueryRow(ctx, getRide, id)
+	var i GetRideRow
+	err := row.Scan(
+		&i.ID,
+		&i.CustomerID,
+		&i.DriverID,
+		&i.Status,
+		&i.OriginLatitude,
+		&i.OriginLongitude,
+		&i.DestinationLatitude,
+		&i.DestinationLongitude,
+	)
+	return i, err
 }

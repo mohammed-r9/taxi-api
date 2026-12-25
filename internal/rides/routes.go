@@ -30,4 +30,28 @@ func Register(api *network.Api, deps Deps) {
 		Status:  http.StatusOK,
 	}, handler.ConfirmRide,
 		mw.Auth("ride.create"))
+
+	api.HandleAuthed(http.MethodPatch, "/api/v1/rides/:id/accept", network.Route{
+		ID:      "RideAccept",
+		Summary: "Accept A Ride",
+		Tag:     "Rides",
+		Status:  http.StatusOK,
+	}, handler.AcceptRide,
+		mw.Auth("ride.accept"))
+
+	api.HandleAuthed(http.MethodPatch, "/api/v1/rides/:id/complete", network.Route{
+		ID:      "RideComplete",
+		Summary: "Complete A Ride",
+		Tag:     "Rides",
+		Status:  http.StatusOK,
+	}, handler.CompleteRide,
+		mw.Auth("ride.complete"))
+
+	api.HandleAuthed(http.MethodPatch, "/api/v1/rides/:id/cancel", network.Route{
+		ID:      "RideCancel",
+		Summary: "Cancel A Ride",
+		Tag:     "Rides",
+		Status:  http.StatusOK,
+	}, handler.CancelRide,
+		mw.Auth("ride.cancel"))
 }

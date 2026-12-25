@@ -119,10 +119,10 @@ func (a *application) mount() {
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to initialize nats")
 	}
-	if err := router.RegisterEvents(context.Background(), natsClient, logger); err != nil {
+	store := repository.NewCachedQuerier(db.NewStore(postgres), repository.NewRedisCache(redisdb))
+	if err := router.RegisterEvents(context.Background(), natsClient, redisdb, store, logger); err != nil {
 		logger.Fatal().Err(err).Msg("failed to register events")
 	}
-	store := repository.NewCachedQuerier(db.NewStore(postgres), repository.NewRedisCache(redisdb))
 	validator := network.NewRequestValidator()
 
 	a.db = postgres

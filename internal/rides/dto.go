@@ -37,3 +37,21 @@ type RequestRideResponse struct {
 	Fare    float64   `json:"fare"`
 	ETA     time.Time `json:"eta"`
 }
+
+type AcceptRideInput struct {
+	ID int64 `param:"id" validate:"required,min=1"`
+}
+
+type CompleteRideInput struct {
+	ID int64 `param:"id" validate:"required,min=1"`
+}
+
+type CancelRideInput struct {
+	ID     int64  `param:"id" validate:"required,min=1"`
+	Reason string `json:"reason" validate:"omitempty,max=500"`
+}
+
+type RideStatusResponse struct {
+	RideID int64  `json:"ride_id"`
+	Status string `json:"status"`
+}

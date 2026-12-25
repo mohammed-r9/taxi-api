@@ -59,13 +59,13 @@ func Register(api *network.Api, deps Deps) {
 }
 
 // sets up every feature's NATS streams and consumers
-func RegisterEvents(ctx context.Context, client *nats.Client, logger *zerolog.Logger) error {
-	features := []func(context.Context, *nats.Client, *zerolog.Logger) error{
+func RegisterEvents(ctx context.Context, client *nats.Client, rdb *redis.Client, store db.Querier, logger *zerolog.Logger) error {
+	features := []func(context.Context, *nats.Client, *redis.Client, db.Querier, *zerolog.Logger) error{
 		rides.RegisterEvents,
 	}
 
 	for _, register := range features {
-		if err := register(ctx, client, logger); err != nil {
+		if err := register(ctx, client, rdb, store, logger); err != nil {
 			return err
 		}
 	}

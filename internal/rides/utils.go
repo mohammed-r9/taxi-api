@@ -19,6 +19,10 @@ func userActiveRideKey(userID int64) string {
 	return fmt.Sprintf("%v%v", userHasRidePrefix, userID)
 }
 
+func rideCandidatesKey(rideID int64) string {
+	return fmt.Sprintf("%v%v", rideCandidatesKeyPrefix, rideID)
+}
+
 func hasActiveRide(ctx context.Context, rdb *redis.Client, userID int64) (bool, error) {
 	exists, err := rdb.Exists(ctx, userActiveRideKey(userID)).Result()
 	if err != nil {

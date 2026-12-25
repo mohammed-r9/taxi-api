@@ -9,10 +9,14 @@ import (
 )
 
 type Querier interface {
+	AssignRideDriver(ctx context.Context, arg AssignRideDriverParams) (int64, error)
+	CancelRide(ctx context.Context, arg CancelRideParams) (int64, error)
+	CompleteRide(ctx context.Context, arg CompleteRideParams) (int64, error)
 	CreateRide(ctx context.Context, arg CreateRideParams) (int64, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	EnableUserTOTP(ctx context.Context, id int64) error
+	GetRide(ctx context.Context, id int64) (GetRideRow, error)
 	GetRolePermissions(ctx context.Context, roleID int64) ([]string, error)
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserByID(ctx context.Context, id int64) (GetUserByIDRow, error)

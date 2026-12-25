@@ -18,6 +18,10 @@ const (
 	DriverAlreadyOnRide
 	NoDriversAvailable
 	UserAlreadyOnRide
+	DriverTooFarFromDestination
+	DriverLocationUnavailable
+	NotRideCandidate
+	DriverTooFarFromOrigin
 
 	// new errors should be added above this line
 	rideErrorCount
@@ -97,6 +101,26 @@ var rideErrorTable = [rideErrorCount]errorInfo{
 	UserAlreadyOnRide: {
 		message: "user has an active ride already",
 		code:    "USER_ALREADY_ON_RIDE",
+		status:  http.StatusConflict,
+	},
+	DriverTooFarFromDestination: {
+		message: "driver is too far from the destination",
+		code:    "DRIVER_TOO_FAR_FROM_DESTINATION",
+		status:  http.StatusConflict,
+	},
+	DriverLocationUnavailable: {
+		message: "driver location is unavailable",
+		code:    "DRIVER_LOCATION_UNAVAILABLE",
+		status:  http.StatusConflict,
+	},
+	NotRideCandidate: {
+		message: "driver is not a candidate for this ride",
+		code:    "NOT_RIDE_CANDIDATE",
+		status:  http.StatusForbidden,
+	},
+	DriverTooFarFromOrigin: {
+		message: "driver is too far from the origin",
+		code:    "DRIVER_TOO_FAR_FROM_ORIGIN",
 		status:  http.StatusConflict,
 	},
 }
