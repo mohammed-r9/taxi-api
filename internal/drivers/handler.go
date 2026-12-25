@@ -20,6 +20,7 @@ import (
 type Deps struct {
 	Store      db.Querier
 	Redis      *redis.Client
+	Hub        *Hub
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware
 }

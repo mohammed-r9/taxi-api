@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 	"uuid"
 
@@ -25,7 +26,8 @@ type UserAccessData struct {
 }
 
 type userAccessClaims struct {
-	UserAccessData
+	RoleID int64  `json:"role_id"`
+	Scope  string `json:"scope"`
 	jwt.RegisteredClaims
 }
 
@@ -35,8 +37,7 @@ type MFAChallengeData struct {
 }
 
 type mfaChallengeClaims struct {
-	UserID int64  `json:"user_id"`
-	Scope  string `json:"scope"`
+	Scope string `json:"scope"`
 	jwt.RegisteredClaims
 }
 
@@ -44,13 +45,15 @@ func (m *Manager) GenerateAccessToken(user UserAccessData) (string, error) {
 	now := time.Now()
 
 	claims := userAccessClaims{
-		UserID:    user.UserID,
-		RoleID:    user.RoleID,
-		Scope:     ScopeAccess,
-		Audience:  jwt.ClaimStrings{tokenAudience},
-		Issuer:    tokenIssuer,
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(m.accessTokenTTL)),
+		RoleID: user.RoleID,
+		Scope:  ScopeAccess,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   strconv.FormatInt(user.UserID, 10),
+			Audience:  jwt.ClaimStrings{tokenAudience},
+			Issuer:    tokenIssuer,
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(m.accessTokenTTL)),
+		},
 	}
 
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.jwtSecret)
@@ -72,7 +75,8 @@ func (m *Manager) ValidateAccessToken(tokenString string) (UserAccessData, error
 	if claims.Scope != ScopeAccess {
 		return UserAccessData{}, apperrors.InvalidToken
 	}
-	if claims.UserID == 0 {
+	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
+	if err != nil || userID <= 0 {
 		return UserAccessData{}, apperrors.InvalidUserID
 	}
 	if claims.RoleID == 0 {
@@ -82,20 +86,26 @@ func (m *Manager) ValidateAccessToken(tokenString string) (UserAccessData, error
 		return UserAccessData{}, apperrors.InvalidToken
 	}
 
-	return claims.UserAccessData, nil
+	return UserAccessData{
+		UserID: userID,
+		RoleID: claims.RoleID,
+		Scope:  claims.Scope,
+	}, nil
 }
 
 func (m *Manager) GenerateMFAChallengeToken(userID int64) (string, string, error) {
 	tokenID := uuid.NewV4().String()
 	now := time.Now()
 	claims := mfaChallengeClaims{
-		UserID:    userID,
-		Scope:     ScopeMFAChallenge,
-		ID:        tokenID,
-		Audience:  jwt.ClaimStrings{tokenAudience},
-		Issuer:    tokenIssuer,
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(MFAChallengeTTL)),
+		Scope: ScopeMFAChallenge,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   strconv.FormatInt(userID, 10),
+			ID:        tokenID,
+			Audience:  jwt.ClaimStrings{tokenAudience},
+			Issuer:    tokenIssuer,
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(MFAChallengeTTL)),
+		},
 	}
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.jwtSecret)
 	return token, tokenID, err
@@ -104,8 +114,12 @@ func (m *Manager) GenerateMFAChallengeToken(userID int64) (string, string, error
 func (m *Manager) ValidateMFAChallengeToken(tokenString string) (MFAChallengeData, error) {
 	claims := &mfaChallengeClaims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, m.keyFunc, jwt.WithAudience(tokenAudience))
-	if err != nil || !token.Valid || claims.Scope != ScopeMFAChallenge || claims.UserID <= 0 || claims.ID == "" || claims.Issuer != tokenIssuer {
+	if err != nil || !token.Valid || claims.Scope != ScopeMFAChallenge || claims.Subject == "" || claims.ID == "" || claims.Issuer != tokenIssuer {
 		return MFAChallengeData{}, apperrors.InvalidChallengeToken
 	}
-	return MFAChallengeData{UserID: claims.UserID, TokenID: claims.ID}, nil
+	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
+	if err != nil || userID <= 0 {
+		return MFAChallengeData{}, apperrors.InvalidChallengeToken
+	}
+	return MFAChallengeData{UserID: userID, TokenID: claims.ID}, nil
 }

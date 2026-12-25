@@ -13,10 +13,13 @@ import (
 func TestValidateAccessTokenMapsExpiredToken(t *testing.T) {
 	m := newTestManager(t)
 	claims := userAccessClaims{
-		UserID: 1, Scope: ScopeAccess,
-		Audience:  jwt.ClaimStrings{tokenAudience},
-		Issuer:    tokenIssuer,
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Minute)),
+		RoleID: 1, Scope: ScopeAccess,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   "1",
+			Audience:  jwt.ClaimStrings{tokenAudience},
+			Issuer:    tokenIssuer,
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Minute)),
+		},
 	}
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("test-secret"))
 	require.NoError(t, err)
@@ -50,4 +53,33 @@ func newTestManager(t *testing.T) *Manager {
 	})
 	require.NoError(t, err)
 	return m
+}
+
+func TestAccessTokenPayloadClaims(t *testing.T) {
+	m := newTestManager(t)
+	token, err := m.GenerateAccessToken(UserAccessData{UserID: 7, RoleID: 2})
+	require.NoError(t, err)
+
+	parsed, _, err := jwt.NewParser().ParseUnverified(token, jwt.MapClaims{})
+	require.NoError(t, err)
+
+	claims := parsed.Claims.(jwt.MapClaims)
+	require.Equal(t, "7", claims["sub"])
+	require.NotContains(t, claims, "user_id")
+	require.Equal(t, float64(2), claims["role_id"])
+}
+
+func TestMFAChallengeTokenPayloadClaims(t *testing.T) {
+	m := newTestManager(t)
+	token, tokenID, err := m.GenerateMFAChallengeToken(9)
+	require.NoError(t, err)
+
+	parsed, _, err := jwt.NewParser().ParseUnverified(token, jwt.MapClaims{})
+	require.NoError(t, err)
+
+	claims := parsed.Claims.(jwt.MapClaims)
+	require.Equal(t, "9", claims["sub"])
+	require.Equal(t, tokenID, claims["jti"])
+	require.NotContains(t, claims, "user_id")
+	require.NotContains(t, claims, "token_id")
 }

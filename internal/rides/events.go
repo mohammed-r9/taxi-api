@@ -155,8 +155,24 @@ func (d *Dispatcher) dispatchRide(ctx context.Context, event RideDispatchEvent) 
 	return driverIDs, nil
 }
 
-// notifies candidate drivers over nats or websocket
-func (d *Dispatcher) notifyCandidates(ctx context.Context, event RideDispatchEvent, driverIDs []int64) error {
+func (d *Dispatcher) notifyCandidates(_ context.Context, event RideDispatchEvent, driverIDs []int64) error {
+	payload, err := json.Marshal(drivers.RideCandidatesEvent{
+		RideID:      event.RideID,
+		UserID:      event.UserID,
+		Origin:      event.Origin,
+		Destination: event.Destination,
+		Fare:        event.Fare,
+		ETA:         event.ETA,
+		ExpiresAt:   time.Now().UTC().Add(rideCandidatesExpiry),
+		DriverIDs:   driverIDs,
+	})
+	if err != nil {
+		return apperrors.Here(err)
+	}
+
+	if err := d.client.Conn.Publish(drivers.RideCandidatesSubject, payload); err != nil {
+		return apperrors.Here(err)
+	}
 	return nil
 }
 

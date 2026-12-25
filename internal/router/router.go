@@ -21,6 +21,7 @@ type Deps struct {
 	Store    db.Querier
 	Redis    *redis.Client
 	Nats     *nats.Client
+	Hub      *drivers.Hub
 	Validate *network.RequestValidator
 	Auth     *auth.Manager
 	OSRM     *geo.OSRMClient
@@ -45,6 +46,7 @@ func Register(api *network.Api, deps Deps) {
 	drivers.Register(api, drivers.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
+		Hub:        deps.Hub,
 		Validator:  deps.Validate,
 		Middleware: mw,
 	})

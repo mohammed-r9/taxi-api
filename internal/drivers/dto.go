@@ -7,3 +7,7 @@ import (
 type UpdateLocationInput struct {
 	Location geo.Location `json:"location"`
 }
+
+type WSTicketResponse struct {
+	Ticket string `json:"ticket"`
+}

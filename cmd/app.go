@@ -16,6 +16,7 @@ import (
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
+	"github.com/mohammed-r9/taxi-api/internal/drivers"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/repository"
@@ -35,6 +36,7 @@ type application struct {
 	api    *network.Api
 	db     *pgxpool.Pool
 	nats   *nats.Client
+	wsHub  *drivers.Hub
 	logger *zerolog.Logger
 }
 
@@ -71,6 +73,11 @@ func (a *application) run() error {
 }
 
 func (a *application) shutdown() {
+	if a.wsHub != nil {
+		a.logger.Info().Msg("closing websocket connections...")
+		a.wsHub.Close()
+	}
+
 	if a.nats != nil {
 		a.logger.Info().Msg("stopping nats consumers and draining connection...")
 		a.nats.Close()
@@ -123,16 +130,22 @@ func (a *application) mount() {
 	if err := router.RegisterEvents(context.Background(), natsClient, redisdb, store, logger); err != nil {
 		logger.Fatal().Err(err).Msg("failed to register events")
 	}
+	wsHub, err := drivers.NewHub(natsClient, logger)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("failed to initialize websocket hub")
+	}
 	validator := network.NewRequestValidator()
 
 	a.db = postgres
 	a.nats = natsClient
+	a.wsHub = wsHub
 	a.api = network.NewApi(e, validator)
 	a.api.Logger = logger
 	router.Register(a.api, router.Deps{
 		Store:    store,
 		Redis:    redisdb,
 		Nats:     natsClient,
+		Hub:      wsHub,
 		Validate: validator,
 		Auth:     authManager,
 		OSRM:     geo.NewOSRMClient(a.env.OSRMBaseURL, &http.Client{Timeout: osrmTimeout}),
