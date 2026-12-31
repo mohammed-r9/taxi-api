@@ -164,3 +164,20 @@ func (q *Queries) GetRide(ctx context.Context, id int64) (GetRideRow, error) {
 	)
 	return i, err
 }
+
+const markRideNoDrivers = `-- name: MarkRideNoDrivers :execrows
+UPDATE rides
+SET status = 'no_drivers'
+WHERE id = $1
+  AND status = 'requested'
+  AND driver_id IS NULL
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) MarkRideNoDrivers(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, markRideNoDrivers, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

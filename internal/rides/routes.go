@@ -31,6 +31,14 @@ func Register(api *network.Api, deps Deps) {
 	}, handler.ConfirmRide,
 		mw.Auth("ride.create"))
 
+	api.HandleAuthed(http.MethodGet, "/api/v1/rides/:id", network.Route{
+		ID:      "RideStatus",
+		Summary: "Get Ride Status",
+		Tag:     "Rides",
+		Status:  http.StatusOK,
+	}, handler.GetRideStatus,
+		mw.Auth("ride.read"))
+
 	api.HandleAuthed(http.MethodPatch, "/api/v1/rides/:id/accept", network.Route{
 		ID:      "RideAccept",
 		Summary: "Accept A Ride",

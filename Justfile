@@ -49,7 +49,15 @@ db-create name:
 	@{{ goose }} -s create {{name}} sql
 
 test:
-	@go test ./... -v
+	@if command -v gotestsum >/dev/null 2>&1; then \
+		gotestsum --format testname -- ./... -v; \
+	else \
+		go test ./... -v; \
+	fi
 
 test-integration:
-	@go test -count=1 -tags=integration ./integration/... -v
+	@if command -v gotestsum >/dev/null 2>&1; then \
+		gotestsum --format testname -- -count=1 -tags=integration ./integration/... -v; \
+	else \
+		go test -count=1 -tags=integration ./integration/... -v; \
+	fi

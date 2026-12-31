@@ -37,6 +37,14 @@ FROM rides
 WHERE id = @id
   AND deleted_at IS NULL;
 
+-- name: MarkRideNoDrivers :execrows
+UPDATE rides
+SET status = 'no_drivers'
+WHERE id = @id
+  AND status = 'requested'
+  AND driver_id IS NULL
+  AND deleted_at IS NULL;
+
 -- name: CompleteRide :execrows
 UPDATE rides
 SET status       = 'completed',

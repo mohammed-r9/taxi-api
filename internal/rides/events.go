@@ -22,16 +22,26 @@ const (
 	dispatchSearchRings = 2
 	dispatchMaxDrivers  = 10
 	dispatchTimeout     = 10 * time.Second
+
+	searchRingStep               = 2
+	searchMaxRings               = 8
+	searchMaxRounds              = 4
+	searchRoundTimeout           = 20 * time.Second
+	searchLockRetryDelay         = 2 * time.Second
+	searchRetryDelay             = 3 * time.Second
+	searchAcceptBaseRadiusMeters = 2500
+	searchRadiusPerRingMeters    = 1000
 )
 
 type Dispatcher struct {
 	client *nats.Client
 	rdb    *redis.Client
+	store  db.Querier
 	logger *zerolog.Logger
 }
 
-func NewDispatcher(client *nats.Client, rdb *redis.Client, logger *zerolog.Logger) *Dispatcher {
-	return &Dispatcher{client: client, rdb: rdb, logger: logger}
+func NewDispatcher(client *nats.Client, rdb *redis.Client, store db.Querier, logger *zerolog.Logger) *Dispatcher {
+	return &Dispatcher{client: client, rdb: rdb, store: store, logger: logger}
 }
 
 type dispatchCandidate struct {
@@ -45,22 +55,22 @@ func RegisterEvents(
 	ctx context.Context,
 	client *nats.Client,
 	rdb *redis.Client,
-	_ db.Querier,
+	store db.Querier,
 	logger *zerolog.Logger,
 ) error {
 	err := client.EnsureStream(ctx, jetstream.StreamConfig{
 		Name:        natsRideStream,
 		Description: "ride dispatch events",
-		Subjects:    []string{natsRideDispatch},
+		Subjects:    []string{natsRideDispatch, natsRideExpand},
 		MaxAge:      24 * time.Hour,
 	})
 	if err != nil {
 		return err
 	}
 
-	dispatcher := NewDispatcher(client, rdb, logger)
+	dispatcher := NewDispatcher(client, rdb, store, logger)
 
-	return client.Consume(ctx, natsRideStream, jetstream.ConsumerConfig{
+	err = client.Consume(ctx, natsRideStream, jetstream.ConsumerConfig{
 		Durable:       natsRideConsumer,
 		AckPolicy:     jetstream.AckExplicitPolicy,
 		FilterSubject: natsRideDispatch,
@@ -70,6 +80,20 @@ func RegisterEvents(
 		BackOff:       []time.Duration{time.Second, 5 * time.Second, 30 * time.Second},
 	}, func(msg jetstream.Msg) {
 		dispatcher.handleRideDispatch(ctx, msg)
+	})
+	if err != nil {
+		return err
+	}
+
+	return client.Consume(ctx, natsRideStream, jetstream.ConsumerConfig{
+		Durable:       natsRideExpandConsumer,
+		AckPolicy:     jetstream.AckExplicitPolicy,
+		FilterSubject: natsRideExpand,
+		AckWait:       30 * time.Second,
+		MaxDeliver:    20,
+		MaxAckPending: 64,
+	}, func(msg jetstream.Msg) {
+		dispatcher.handleRideExpansion(ctx, msg)
 	})
 }
 
@@ -94,77 +118,127 @@ func (d *Dispatcher) handleRideDispatch(ctx context.Context, msg jetstream.Msg) 
 	ctx, cancel := context.WithTimeout(ctx, dispatchTimeout)
 	defer cancel()
 
-	driverIDs, err := d.dispatchRide(ctx, event)
+	locked, err := acquireRideLock(ctx, d.rdb, event.RideID)
+	if err != nil {
+		d.logger.Error().Err(err).Int64("ride_id", event.RideID).Msg("failed to acquire ride lock")
+		_ = msg.NakWithDelay(searchRetryDelay)
+		return
+	}
+	if !locked {
+		_ = msg.NakWithDelay(searchLockRetryDelay)
+		return
+	}
+	defer releaseRideLock(d.rdb, event.RideID)
+
+	state := rideSearchState{
+		RideID:          event.RideID,
+		UserID:          event.UserID,
+		Origin:          event.Origin,
+		Destination:     event.Destination,
+		Fare:            event.Fare,
+		ETA:             event.ETA,
+		Rings:           dispatchSearchRings,
+		Round:           0,
+		NextExpansionAt: time.Now().UTC().Add(searchRoundTimeout),
+	}
+	if err := saveRideSearchState(ctx, d.rdb, state); err != nil {
+		d.logger.Error().Err(err).Int64("ride_id", event.RideID).Msg("failed to store ride search state")
+		_ = msg.NakWithDelay(searchRetryDelay)
+		return
+	}
+
+	notified, err := d.dispatchCandidates(ctx, state, dispatchSearchRings)
 	if err != nil {
 		d.logger.Error().
 			Err(err).
 			Int64("ride_id", event.RideID).
 			Int64("user_id", event.UserID).
 			Msg("failed to dispatch ride")
-		_ = msg.Nak()
+		_ = msg.NakWithDelay(searchRetryDelay)
 		return
 	}
 
-	if err := d.notifyCandidates(ctx, event, driverIDs); err != nil {
+	if err := publishRideExpansion(ctx, d.client.JS, event.RideID); err != nil {
 		d.logger.Error().
 			Err(err).
 			Int64("ride_id", event.RideID).
-			Msg("failed to notify ride candidates")
-		_ = msg.Nak()
+			Msg("failed to schedule ride expansion")
+		_ = msg.NakWithDelay(searchRetryDelay)
 		return
 	}
 
 	d.logger.Info().
 		Int64("ride_id", event.RideID).
 		Int64("user_id", event.UserID).
-		Int("candidates", len(driverIDs)).
+		Int("candidates", notified).
 		Msg("ride candidates notified")
 
 	_ = msg.Ack()
 }
 
-// finds the closest available drivers and stores them as ride candidates
-func (d *Dispatcher) dispatchRide(ctx context.Context, event RideDispatchEvent) ([]int64, error) {
-	candidates, err := d.nearbyDrivers(ctx, event.Origin)
+// finds drivers within rings of the ride origin and notifies the ones
+// that were not already candidates. returns the number of new candidates.
+func (d *Dispatcher) dispatchCandidates(ctx context.Context, state rideSearchState, rings int) (int, error) {
+	candidates, err := d.nearbyDrivers(ctx, state.Origin, rings)
 	if err != nil {
-		return nil, err
+		return 0, err
+	}
+
+	key := rideCandidatesKey(state.RideID)
+	existingMembers, err := d.rdb.SMembers(ctx, key).Result()
+	if err != nil {
+		return 0, apperrors.Here(err)
+	}
+	existing := make(map[string]struct{}, len(existingMembers))
+	for _, member := range existingMembers {
+		existing[member] = struct{}{}
 	}
 
 	driverIDs := make([]int64, 0, len(candidates))
 	members := make([]any, 0, len(candidates))
 	for _, candidate := range candidates {
+		if _, ok := existing[candidate.driverID]; ok {
+			continue
+		}
 		driverID, err := strconv.ParseInt(candidate.driverID, 10, 64)
 		if err != nil {
 			continue
 		}
+		existing[candidate.driverID] = struct{}{}
 		driverIDs = append(driverIDs, driverID)
 		members = append(members, candidate.driverID)
 	}
-	if len(driverIDs) == 0 {
-		return nil, apperrors.Here(apperrors.NoDriversAvailable)
-	}
 
-	key := rideCandidatesKey(event.RideID)
-	if err := d.rdb.SAdd(ctx, key, members...).Err(); err != nil {
-		return nil, apperrors.Here(err)
+	if len(members) > 0 {
+		if err := d.rdb.SAdd(ctx, key, members...).Err(); err != nil {
+			return 0, apperrors.Here(err)
+		}
 	}
 	if err := d.rdb.Expire(ctx, key, rideCandidatesExpiry).Err(); err != nil {
-		return nil, apperrors.Here(err)
+		return 0, apperrors.Here(err)
 	}
 
-	return driverIDs, nil
+	if len(driverIDs) > 0 {
+		if err := d.notifyCandidates(ctx, state, driverIDs); err != nil {
+			return 0, err
+		}
+	}
+
+	return len(driverIDs), nil
 }
 
-func (d *Dispatcher) notifyCandidates(_ context.Context, event RideDispatchEvent, driverIDs []int64) error {
+func (d *Dispatcher) notifyCandidates(_ context.Context, state rideSearchState, driverIDs []int64) error {
 	payload, err := json.Marshal(drivers.RideCandidatesEvent{
-		RideID:      event.RideID,
-		UserID:      event.UserID,
-		Origin:      event.Origin,
-		Destination: event.Destination,
-		Fare:        event.Fare,
-		ETA:         event.ETA,
-		ExpiresAt:   time.Now().UTC().Add(rideCandidatesExpiry),
-		DriverIDs:   driverIDs,
+		RideOffer: drivers.RideOffer{
+			RideID:      state.RideID,
+			UserID:      state.UserID,
+			Origin:      state.Origin,
+			Destination: state.Destination,
+			Fare:        state.Fare,
+			ETA:         state.ETA,
+			ExpiresAt:   time.Now().UTC().Add(rideCandidatesExpiry),
+		},
+		DriverIDs: driverIDs,
 	})
 	if err != nil {
 		return apperrors.Here(err)
@@ -176,13 +250,13 @@ func (d *Dispatcher) notifyCandidates(_ context.Context, event RideDispatchEvent
 	return nil
 }
 
-func (d *Dispatcher) nearbyDrivers(ctx context.Context, origin geo.Location) ([]dispatchCandidate, error) {
+func (d *Dispatcher) nearbyDrivers(ctx context.Context, origin geo.Location, ringsCount int) ([]dispatchCandidate, error) {
 	originCell, err := geo.H3Cell(origin)
 	if err != nil {
 		return nil, apperrors.Here(err)
 	}
 
-	rings, err := h3.GridDiskDistances(originCell, dispatchSearchRings)
+	rings, err := h3.GridDiskDistances(originCell, ringsCount)
 	if err != nil {
 		return nil, apperrors.Here(err)
 	}

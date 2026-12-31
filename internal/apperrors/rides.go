@@ -22,6 +22,7 @@ const (
 	DriverLocationUnavailable
 	NotRideCandidate
 	DriverTooFarFromOrigin
+	RideBusy
 
 	// new errors should be added above this line
 	rideErrorCount
@@ -121,6 +122,11 @@ var rideErrorTable = [rideErrorCount]errorInfo{
 	DriverTooFarFromOrigin: {
 		message: "driver is too far from the origin",
 		code:    "DRIVER_TOO_FAR_FROM_ORIGIN",
+		status:  http.StatusConflict,
+	},
+	RideBusy: {
+		message: "ride is being processed, please retry",
+		code:    "RIDE_BUSY",
 		status:  http.StatusConflict,
 	},
 }

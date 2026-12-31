@@ -23,6 +23,14 @@ func rideCandidatesKey(rideID int64) string {
 	return fmt.Sprintf("%v%v", rideCandidatesKeyPrefix, rideID)
 }
 
+func rideSearchKey(rideID int64) string {
+	return fmt.Sprintf("%v%v", rideSearchKeyPrefix, rideID)
+}
+
+func rideLockKey(rideID int64) string {
+	return fmt.Sprintf("%v%v", rideLockKeyPrefix, rideID)
+}
+
 func hasActiveRide(ctx context.Context, rdb *redis.Client, userID int64) (bool, error) {
 	exists, err := rdb.Exists(ctx, userActiveRideKey(userID)).Result()
 	if err != nil {

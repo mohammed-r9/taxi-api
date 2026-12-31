@@ -137,6 +137,15 @@ func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *a
 }
 
 func (h *Handler) AcceptRide(ctx context.Context, in *AcceptRideInput, user *auth.UserAccessData) (*network.BaseResponse[RideStatusResponse], error) {
+	locked, err := acquireRideLockWait(ctx, h.Redis, in.ID)
+	if err != nil {
+		return nil, apperrors.Here(err)
+	}
+	if !locked {
+		return nil, apperrors.Here(apperrors.RideBusy)
+	}
+	defer releaseRideLock(h.Redis, in.ID)
+
 	ride, err := h.Store.GetRide(ctx, in.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperrors.Here(apperrors.RideNotFound)
@@ -152,6 +161,8 @@ func (h *Handler) AcceptRide(ctx context.Context, in *AcceptRideInput, user *aut
 		return nil, apperrors.Here(apperrors.RideAlreadyCancelled)
 	case "completed":
 		return nil, apperrors.Here(apperrors.RideAlreadyCompleted)
+	case "no_drivers":
+		return nil, apperrors.Here(apperrors.InvalidRideStatus)
 	default:
 		return nil, apperrors.Here(apperrors.InvalidRideStatus)
 	}
@@ -181,7 +192,15 @@ func (h *Handler) AcceptRide(ctx context.Context, in *AcceptRideInput, user *aut
 		Latitude:  ride.OriginLatitude,
 		Longitude: ride.OriginLongitude,
 	}
-	if geo.DistanceMeters(location, origin) > acceptMaxDistanceMeters {
+	acceptRadius := float64(acceptMaxDistanceMeters)
+	searchState, searching, err := loadRideSearchState(ctx, h.Redis, in.ID)
+	if err != nil {
+		return nil, apperrors.Here(err)
+	}
+	if searching {
+		acceptRadius = searchState.acceptRadiusMeters()
+	}
+	if geo.DistanceMeters(location, origin) > acceptRadius {
 		return nil, apperrors.Here(apperrors.DriverTooFarFromOrigin)
 	}
 
@@ -212,7 +231,7 @@ func (h *Handler) AcceptRide(ctx context.Context, in *AcceptRideInput, user *aut
 			zerolog.Ctx(ctx).Warn().Err(err).Int64("driver_id", user.UserID).Msg("failed to remove driver from available cell")
 		}
 	}
-	if err := h.Redis.Del(ctx, rideCandidatesKey(in.ID)).Err(); err != nil {
+	if err := h.Redis.Del(ctx, rideCandidatesKey(in.ID), rideSearchKey(in.ID)).Err(); err != nil {
 		zerolog.Ctx(ctx).Warn().Err(err).Int64("ride_id", in.ID).Msg("failed to clear ride candidates")
 	}
 
@@ -277,7 +296,37 @@ func (h *Handler) CompleteRide(ctx context.Context, in *CompleteRideInput, user 
 	}, "ride completed successfully"), nil
 }
 
+func (h *Handler) GetRideStatus(ctx context.Context, in *GetRideInput, user *auth.UserAccessData) (*network.BaseResponse[RideStatusResponse], error) {
+	ride, err := h.Store.GetRide(ctx, in.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperrors.Here(apperrors.RideNotFound)
+	}
+	if err != nil {
+		return nil, apperrors.Here(err)
+	}
+
+	isCustomer := ride.CustomerID == user.UserID
+	isDriver := ride.DriverID != nil && *ride.DriverID == user.UserID
+	if !isCustomer && !isDriver {
+		return nil, apperrors.Here(apperrors.UnauthorizedRideAccess)
+	}
+
+	return network.NewSuccessResponse(http.StatusOK, RideStatusResponse{
+		RideID: in.ID,
+		Status: ride.Status,
+	}, "ride status retrieved successfully"), nil
+}
+
 func (h *Handler) CancelRide(ctx context.Context, in *CancelRideInput, user *auth.UserAccessData) (*network.BaseResponse[RideStatusResponse], error) {
+	locked, err := acquireRideLockWait(ctx, h.Redis, in.ID)
+	if err != nil {
+		return nil, apperrors.Here(err)
+	}
+	if !locked {
+		return nil, apperrors.Here(apperrors.RideBusy)
+	}
+	defer releaseRideLock(h.Redis, in.ID)
+
 	ride, err := h.Store.GetRide(ctx, in.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperrors.Here(apperrors.RideNotFound)
@@ -317,6 +366,9 @@ func (h *Handler) CancelRide(ctx context.Context, in *CancelRideInput, user *aut
 	}
 
 	h.releaseRide(ctx, ride.CustomerID, ride.DriverID)
+	if err := h.Redis.Del(ctx, rideCandidatesKey(in.ID), rideSearchKey(in.ID)).Err(); err != nil {
+		zerolog.Ctx(ctx).Warn().Err(err).Int64("ride_id", in.ID).Msg("failed to clear ride search state")
+	}
 
 	return network.NewSuccessResponse(http.StatusOK, RideStatusResponse{
 		RideID: in.ID,

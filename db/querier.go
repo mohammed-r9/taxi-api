@@ -22,6 +22,7 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id int64) (GetUserByIDRow, error)
 	GetUserProfile(ctx context.Context, id int64) (GetUserProfileRow, error)
 	GetUserSession(ctx context.Context, refreshToken []byte) (GetUserSessionRow, error)
+	MarkRideNoDrivers(ctx context.Context, id int64) (int64, error)
 	SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretParams) error
 }
 
