@@ -153,6 +153,7 @@ type testApp struct {
 	baseURL string
 	redis   *redis.Client
 	broker  *broker.Client
+	storage *fakeStorage
 }
 
 func newTestApp(t *testing.T) *testApp {
@@ -193,6 +194,8 @@ func newTestApp(t *testing.T) *testApp {
 	hub, err := drivers.NewHub(brokerClient, &logger)
 	require.NoError(t, err)
 
+	fakeStore := newFakeStorage()
+
 	e := echo.New()
 	e.Use(middleware.Recover())
 	api := network.NewApi(e, network.NewRequestValidator())
@@ -201,6 +204,7 @@ func newTestApp(t *testing.T) *testApp {
 		Store:    store,
 		Redis:    redisClient,
 		Broker:   brokerClient,
+		Storage:  fakeStore,
 		Hub:      hub,
 		Validate: api.Validator,
 		Auth:     authManager,
@@ -221,6 +225,7 @@ func newTestApp(t *testing.T) *testApp {
 		baseURL: server.URL,
 		redis:   redisClient,
 		broker:  brokerClient,
+		storage: fakeStore,
 	}
 }
 

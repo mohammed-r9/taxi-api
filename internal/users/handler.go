@@ -12,12 +12,14 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/network"
+	"github.com/mohammed-r9/taxi-api/storage"
 	"github.com/redis/go-redis/v9"
 )
 
 type Deps struct {
 	Store      db.Querier
 	Redis      *redis.Client
+	Storage    storage.Store
 	Auth       *auth.Manager
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware
@@ -138,7 +140,16 @@ func (h *Handler) Me(ctx context.Context, _ *struct{}, in *auth.UserAccessData) 
 		return nil, apperrors.Here(err)
 	}
 
-	return network.NewSuccessResponse(http.StatusOK, userFromProfileRow(user), "user retrieved"), nil
+	response := userFromProfileRow(user)
+	if user.AvatarKey != nil && *user.AvatarKey != "" && h.Storage != nil {
+		url, err := h.Storage.PresignedURL(ctx, *user.AvatarKey, avatarURLTTL)
+		if err != nil {
+			return nil, apperrors.Here(err)
+		}
+		response.AvatarURL = url
+	}
+
+	return network.NewSuccessResponse(http.StatusOK, response, "user retrieved"), nil
 }
 
 func (h *Handler) RefreshToken(ctx context.Context, i *RefreshInput) (*network.BaseResponse[RefreshResponse], error) {

@@ -41,6 +41,7 @@ func Register(api *network.Api, deps Deps) {
 	users.Register(api, users.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
+		Storage:    deps.Storage,
 		Auth:       deps.Auth,
 		Validator:  deps.Validate,
 		Middleware: mw,

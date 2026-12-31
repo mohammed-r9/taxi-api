@@ -48,10 +48,25 @@ SELECT id,
        role_id,
        two_fa_enabled,
        verified_at,
-       created_at
+       created_at,
+       avatar_key
 FROM users
 WHERE id = @id
   AND deleted_at IS NULL;
+
+-- name: UpdateUserAvatar :one
+WITH previous AS (
+    SELECT users.id, users.avatar_key
+    FROM users
+    WHERE users.id = @id
+      AND users.deleted_at IS NULL
+)
+UPDATE users AS u
+SET avatar_key = @avatar_key
+FROM previous
+WHERE u.id = previous.id
+  AND u.deleted_at IS NULL
+RETURNING previous.avatar_key AS previous_avatar_key;
 
 -- name: SetUserTOTPSecret :exec
 UPDATE users

@@ -209,7 +209,8 @@ SELECT id,
        role_id,
        two_fa_enabled,
        verified_at,
-       created_at
+       created_at,
+       avatar_key
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL
@@ -224,6 +225,7 @@ type GetUserProfileRow struct {
 	TwoFaEnabled bool       `json:"two_fa_enabled"`
 	VerifiedAt   *time.Time `json:"verified_at"`
 	CreatedAt    *time.Time `json:"created_at"`
+	AvatarKey    *string    `json:"avatar_key"`
 }
 
 func (q *Queries) GetUserProfile(ctx context.Context, id int64) (GetUserProfileRow, error) {
@@ -238,6 +240,7 @@ func (q *Queries) GetUserProfile(ctx context.Context, id int64) (GetUserProfileR
 		&i.TwoFaEnabled,
 		&i.VerifiedAt,
 		&i.CreatedAt,
+		&i.AvatarKey,
 	)
 	return i, err
 }
@@ -292,4 +295,31 @@ type SetUserTOTPSecretParams struct {
 func (q *Queries) SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretParams) error {
 	_, err := q.db.Exec(ctx, setUserTOTPSecret, arg.TwoFaSecret, arg.TwoFaEncryptionVersion, arg.ID)
 	return err
+}
+
+const updateUserAvatar = `-- name: UpdateUserAvatar :one
+WITH previous AS (
+    SELECT users.id, users.avatar_key
+    FROM users
+    WHERE users.id = $2
+      AND users.deleted_at IS NULL
+)
+UPDATE users AS u
+SET avatar_key = $1
+FROM previous
+WHERE u.id = previous.id
+  AND u.deleted_at IS NULL
+RETURNING previous.avatar_key AS previous_avatar_key
+`
+
+type UpdateUserAvatarParams struct {
+	AvatarKey *string `json:"avatar_key"`
+	ID        int64   `json:"id"`
+}
+
+func (q *Queries) UpdateUserAvatar(ctx context.Context, arg UpdateUserAvatarParams) (*string, error) {
+	row := q.db.QueryRow(ctx, updateUserAvatar, arg.AvatarKey, arg.ID)
+	var previous_avatar_key *string
+	err := row.Scan(&previous_avatar_key)
+	return previous_avatar_key, err
 }

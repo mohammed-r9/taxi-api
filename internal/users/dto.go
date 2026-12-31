@@ -1,6 +1,7 @@
 package users
 
 import (
+	"mime/multipart"
 	"time"
 )
 
@@ -13,6 +14,15 @@ type UserResponse struct {
 	TwoFAEnabled bool       `json:"two_fa_enabled"`
 	VerifiedAt   *time.Time `json:"verified_at,omitempty"`
 	CreatedAt    *time.Time `json:"created_at,omitempty"`
+	AvatarURL    string     `json:"avatar_url,omitempty"`
+}
+
+type UpdateAvatarInput struct {
+	File *multipart.FileHeader `form:"file" validate:"-"`
+}
+
+type AvatarResponse struct {
+	AvatarURL string `json:"avatar_url"`
 }
 
 type AuthResponse struct {

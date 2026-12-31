@@ -41,6 +41,15 @@ func (q *CachedQuerier) GetUserProfile(ctx context.Context, id int64) (db.GetUse
 	})
 }
 
+func (q *CachedQuerier) UpdateUserAvatar(ctx context.Context, arg db.UpdateUserAvatarParams) (*string, error) {
+	previous, err := q.Querier.UpdateUserAvatar(ctx, arg)
+	if err != nil {
+		return nil, err
+	}
+	q.invalidate(ctx, userProfileKey(arg.ID))
+	return previous, nil
+}
+
 func (q *CachedQuerier) SetUserTOTPSecret(ctx context.Context, arg db.SetUserTOTPSecretParams) error {
 	if err := q.Querier.SetUserTOTPSecret(ctx, arg); err != nil {
 		return err

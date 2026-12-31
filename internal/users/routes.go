@@ -7,7 +7,10 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 )
 
-const mfaRateLimitWindow = 15 * time.Minute
+const (
+	mfaRateLimitWindow    = 15 * time.Minute
+	avatarRateLimitWindow = 15 * time.Minute
+)
 
 func Register(api *network.Api, deps Deps) {
 	h := New(deps)
@@ -33,6 +36,33 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Users",
 		Status:  http.StatusOK,
 	}, h.Me, mw.Auth())
+
+	api.HandleAuthed(http.MethodPut, "/api/v1/users/me/avatar", network.Route{
+		ID:      "updateAvatar",
+		Summary: "Update the authenticated user's avatar",
+		Tag:     "Users",
+		Status:  http.StatusOK,
+	}, h.UpdateAvatar,
+		mw.Auth(),
+		mw.RateLimit(network.Policy{
+			Attempts: 5,
+			Window:   avatarRateLimitWindow,
+		}, network.RateLimitByUserID),
+		network.BodyLimit(avatarMaxBytes),
+	)
+
+	api.HandleAuthed(http.MethodDelete, "/api/v1/users/me/avatar", network.Route{
+		ID:      "removeAvatar",
+		Summary: "Remove the authenticated user's avatar",
+		Tag:     "Users",
+		Status:  http.StatusOK,
+	}, h.RemoveAvatar,
+		mw.Auth(),
+		mw.RateLimit(network.Policy{
+			Attempts: 5,
+			Window:   avatarRateLimitWindow,
+		}, network.RateLimitByUserID),
+	)
 
 	api.HandleAuthed(http.MethodPost, "/api/v1/users/mfa/setup", network.Route{
 		ID:      "setupMFA",

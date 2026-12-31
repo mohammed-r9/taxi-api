@@ -70,6 +70,20 @@ func (m *Middleware) Auth(permissions ...string) echo.MiddlewareFunc {
 	}
 }
 
+// rejects requests larger than maxBytes and caps the body reader
+func BodyLimit(maxBytes int64) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			req := c.Request()
+			if req.ContentLength > maxBytes {
+				return apperrors.Here(apperrors.FileTooLarge)
+			}
+			req.Body = http.MaxBytesReader(c.Response(), req.Body, maxBytes)
+			return next(c)
+		}
+	}
+}
+
 // RateLimit limits requests using the policy and key returned by keyFunc.
 func (m *Middleware) RateLimit(policy Policy, keyFunc RateLimitKeyFunc) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {

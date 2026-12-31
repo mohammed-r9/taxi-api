@@ -111,6 +111,14 @@ func mapError(err error) (int, errorInfo) {
 		}
 	}
 
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		return apperrors.FileTooLarge.Status(), errorInfo{
+			code:    apperrors.FileTooLarge.Code(),
+			message: apperrors.FileTooLarge.Error(),
+		}
+	}
+
 	if httpErr, ok := errors.AsType[*echo.HTTPError](err); ok {
 		status := httpErr.Code
 		message := httpErr.Message
