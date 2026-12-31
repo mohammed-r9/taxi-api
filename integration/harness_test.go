@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/drivers"
@@ -31,7 +32,6 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/repository"
 	"github.com/mohammed-r9/taxi-api/internal/router"
-	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
@@ -152,7 +152,7 @@ func applyMigrations(ctx context.Context, pool *pgxpool.Pool) error {
 type testApp struct {
 	baseURL string
 	redis   *redis.Client
-	nats    *nats.Client
+	broker  *broker.Client
 }
 
 func newTestApp(t *testing.T) *testApp {
@@ -165,12 +165,12 @@ func newTestApp(t *testing.T) *testApp {
 	redisClient := db.NewRedisClient(db.RedisConfig{Addr: testRedisAddr})
 	require.NoError(t, redisClient.FlushDB(ctx).Err())
 
-	natsClient, err := nats.Init(nats.Config{
+	brokerClient, err := broker.Init(broker.Config{
 		URL:  testNATSURL,
 		Name: "taxi-api-test",
 	})
 	require.NoError(t, err)
-	_ = natsClient.JS.DeleteStream(ctx, "RIDES")
+	_ = brokerClient.JS.DeleteStream(ctx, "RIDES")
 
 	logger := zerolog.Nop()
 	authManager, err := auth.NewManager(auth.Config{
@@ -188,9 +188,9 @@ func newTestApp(t *testing.T) *testApp {
 	}))
 
 	store := repository.NewCachedQuerier(db.NewStore(testPool), repository.NewRedisCache(redisClient))
-	require.NoError(t, router.RegisterEvents(ctx, natsClient, redisClient, store, &logger))
+	require.NoError(t, router.RegisterEvents(ctx, brokerClient, redisClient, store, &logger))
 
-	hub, err := drivers.NewHub(natsClient, &logger)
+	hub, err := drivers.NewHub(brokerClient, &logger)
 	require.NoError(t, err)
 
 	e := echo.New()
@@ -200,7 +200,7 @@ func newTestApp(t *testing.T) *testApp {
 	router.Register(api, router.Deps{
 		Store:    store,
 		Redis:    redisClient,
-		Nats:     natsClient,
+		Broker:   brokerClient,
 		Hub:      hub,
 		Validate: api.Validator,
 		Auth:     authManager,
@@ -212,7 +212,7 @@ func newTestApp(t *testing.T) *testApp {
 	t.Cleanup(func() {
 		server.Close()
 		hub.Close()
-		natsClient.Close()
+		brokerClient.Close()
 		_ = redisClient.Close()
 		osrm.Close()
 	})
@@ -220,7 +220,7 @@ func newTestApp(t *testing.T) *testApp {
 	return &testApp{
 		baseURL: server.URL,
 		redis:   redisClient,
-		nats:    natsClient,
+		broker:  brokerClient,
 	}
 }
 

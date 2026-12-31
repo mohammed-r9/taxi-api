@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/drivers"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
-	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
@@ -34,13 +34,13 @@ const (
 )
 
 type Dispatcher struct {
-	client *nats.Client
+	client *broker.Client
 	rdb    *redis.Client
 	store  db.Querier
 	logger *zerolog.Logger
 }
 
-func NewDispatcher(client *nats.Client, rdb *redis.Client, store db.Querier, logger *zerolog.Logger) *Dispatcher {
+func NewDispatcher(client *broker.Client, rdb *redis.Client, store db.Querier, logger *zerolog.Logger) *Dispatcher {
 	return &Dispatcher{client: client, rdb: rdb, store: store, logger: logger}
 }
 
@@ -53,7 +53,7 @@ type dispatchCandidate struct {
 // Consumers are stopped when the nats client is closed
 func RegisterEvents(
 	ctx context.Context,
-	client *nats.Client,
+	client *broker.Client,
 	rdb *redis.Client,
 	store db.Querier,
 	logger *zerolog.Logger,
@@ -158,7 +158,7 @@ func (d *Dispatcher) handleRideDispatch(ctx context.Context, msg jetstream.Msg) 
 		return
 	}
 
-	if err := publishRideExpansion(ctx, d.client.JS, event.RideID); err != nil {
+	if err := publishRideExpansion(ctx, d.client, event.RideID); err != nil {
 		d.logger.Error().
 			Err(err).
 			Int64("ride_id", event.RideID).
@@ -244,7 +244,7 @@ func (d *Dispatcher) notifyCandidates(_ context.Context, state rideSearchState, 
 		return apperrors.Here(err)
 	}
 
-	if err := d.client.Conn.Publish(drivers.RideCandidatesSubject, payload); err != nil {
+	if err := d.client.Publish(drivers.RideCandidatesSubject, payload); err != nil {
 		return apperrors.Here(err)
 	}
 	return nil

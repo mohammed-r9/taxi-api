@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/drivers"
@@ -21,7 +22,6 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/repository"
 	"github.com/mohammed-r9/taxi-api/internal/router"
-	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/rs/zerolog"
 )
 
@@ -35,7 +35,7 @@ type application struct {
 	env    env
 	api    *network.Api
 	db     *pgxpool.Pool
-	nats   *nats.Client
+	broker *broker.Client
 	wsHub  *drivers.Hub
 	logger *zerolog.Logger
 }
@@ -78,9 +78,9 @@ func (a *application) shutdown() {
 		a.wsHub.Close()
 	}
 
-	if a.nats != nil {
-		a.logger.Info().Msg("stopping nats consumers and draining connection...")
-		a.nats.Close()
+	if a.broker != nil {
+		a.logger.Info().Msg("stopping broker consumers and draining connection...")
+		a.broker.Close()
 	}
 
 	if a.db != nil {
@@ -119,32 +119,32 @@ func (a *application) mount() {
 
 	postgres := db.InitDB(a.env.Postgres)
 	redisdb := db.NewRedisClient(a.env.Redis)
-	natsClient, err := nats.Init(nats.Config{
+	brokerClient, err := broker.Init(broker.Config{
 		URL:  a.env.NatsURL,
 		Name: "taxi-api",
 	})
 	if err != nil {
-		logger.Fatal().Err(err).Msg("failed to initialize nats")
+		logger.Fatal().Err(err).Msg("failed to initialize broker")
 	}
 	store := repository.NewCachedQuerier(db.NewStore(postgres), repository.NewRedisCache(redisdb))
-	if err := router.RegisterEvents(context.Background(), natsClient, redisdb, store, logger); err != nil {
+	if err := router.RegisterEvents(context.Background(), brokerClient, redisdb, store, logger); err != nil {
 		logger.Fatal().Err(err).Msg("failed to register events")
 	}
-	wsHub, err := drivers.NewHub(natsClient, logger)
+	wsHub, err := drivers.NewHub(brokerClient, logger)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to initialize websocket hub")
 	}
 	validator := network.NewRequestValidator()
 
 	a.db = postgres
-	a.nats = natsClient
+	a.broker = brokerClient
 	a.wsHub = wsHub
 	a.api = network.NewApi(e, validator)
 	a.api.Logger = logger
 	router.Register(a.api, router.Deps{
 		Store:    store,
 		Redis:    redisdb,
-		Nats:     natsClient,
+		Broker:   brokerClient,
 		Hub:      wsHub,
 		Validate: validator,
 		Auth:     authManager,

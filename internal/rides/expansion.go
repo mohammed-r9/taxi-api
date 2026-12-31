@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/nats-io/nats.go/jetstream"
@@ -34,13 +35,13 @@ func (s rideSearchState) acceptRadiusMeters() float64 {
 	return searchAcceptBaseRadiusMeters + float64(extraRings)*searchRadiusPerRingMeters
 }
 
-func publishRideExpansion(ctx context.Context, js jetstream.JetStream, rideID int64) error {
+func publishRideExpansion(ctx context.Context, client *broker.Client, rideID int64) error {
 	payload, err := json.Marshal(RideExpansionEvent{RideID: rideID})
 	if err != nil {
 		return apperrors.Here(err)
 	}
 
-	_, err = js.Publish(ctx, natsRideExpand, payload,
+	_, err = client.PublishJS(ctx, natsRideExpand, payload,
 		jetstream.WithExpectStream(natsRideStream),
 		jetstream.WithMsgID(fmt.Sprintf("ride-expand-%d", rideID)),
 		jetstream.WithRetryAttempts(3),

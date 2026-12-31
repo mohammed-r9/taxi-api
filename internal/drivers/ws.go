@@ -12,11 +12,11 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/labstack/echo/v5"
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/mohammed-r9/taxi-api/internal/network"
-	"github.com/mohammed-r9/taxi-api/nats"
 	natsgo "github.com/nats-io/nats.go"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
@@ -64,14 +64,14 @@ type Hub struct {
 	clients map[int64]*clientConn
 }
 
-func NewHub(client *nats.Client, logger *zerolog.Logger) (*Hub, error) {
+func NewHub(client *broker.Client, logger *zerolog.Logger) (*Hub, error) {
 	hub := &Hub{
 		logger:  logger,
 		sem:     make(chan struct{}, wsMaxConcurrentWrites),
 		clients: make(map[int64]*clientConn),
 	}
 
-	sub, err := client.Conn.Subscribe(RideCandidatesSubject, func(msg *natsgo.Msg) {
+	sub, err := client.Subscribe(RideCandidatesSubject, func(msg *natsgo.Msg) {
 		hub.handleCandidates(msg.Data)
 	})
 	if err != nil {

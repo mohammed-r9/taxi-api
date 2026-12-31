@@ -1,4 +1,4 @@
-package nats
+package broker
 
 import (
 	"context"
@@ -69,6 +69,34 @@ func Init(cfg Config) (*Client, error) {
 	}
 
 	return &Client{Conn: conn, JS: js}, nil
+}
+
+func (c *Client) Publish(subject string, payload []byte) error {
+	if err := c.Conn.Publish(subject, payload); err != nil {
+		return fmt.Errorf("publish %s: %w", subject, err)
+	}
+	return nil
+}
+
+func (c *Client) Subscribe(subject string, handler natsgo.MsgHandler) (*natsgo.Subscription, error) {
+	sub, err := c.Conn.Subscribe(subject, handler)
+	if err != nil {
+		return nil, fmt.Errorf("subscribe %s: %w", subject, err)
+	}
+	return sub, nil
+}
+
+func (c *Client) PublishJS(
+	ctx context.Context,
+	subject string,
+	payload []byte,
+	opts ...jetstream.PublishOpt,
+) (*jetstream.PubAck, error) {
+	ack, err := c.JS.Publish(ctx, subject, payload, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("publish %s: %w", subject, err)
+	}
+	return ack, nil
 }
 
 // creates the stream or updates it to match cfg

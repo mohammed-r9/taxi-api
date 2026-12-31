@@ -25,7 +25,7 @@ func publishExpansion(t *testing.T, app *testApp, rideID int64) {
 	t.Helper()
 	payload, err := json.Marshal(map[string]int64{"ride_id": rideID})
 	require.NoError(t, err)
-	_, err = app.nats.JS.Publish(
+	_, err = app.broker.PublishJS(
 		context.Background(),
 		"ride.dispatch.expand",
 		payload,

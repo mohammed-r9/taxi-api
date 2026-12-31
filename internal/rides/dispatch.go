@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/nats-io/nats.go/jetstream"
@@ -20,13 +21,13 @@ type RideDispatchEvent struct {
 	ETA         time.Time    `json:"eta"`
 }
 
-func publishRideDispatch(ctx context.Context, js jetstream.JetStream, event RideDispatchEvent) error {
+func publishRideDispatch(ctx context.Context, client *broker.Client, event RideDispatchEvent) error {
 	payload, err := json.Marshal(event)
 	if err != nil {
 		return apperrors.Here(err)
 	}
 
-	_, err = js.Publish(ctx, natsRideDispatch, payload,
+	_, err = client.PublishJS(ctx, natsRideDispatch, payload,
 		// Fail fast if the subject is not bound to the expected stream.
 		jetstream.WithExpectStream(natsRideStream),
 		// De-duplicate retries for the same ride within the stream's window.

@@ -3,6 +3,7 @@ package router
 import (
 	"context"
 
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/drivers"
@@ -11,7 +12,6 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/rides"
 	"github.com/mohammed-r9/taxi-api/internal/users"
-	"github.com/mohammed-r9/taxi-api/nats"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 )
@@ -20,7 +20,7 @@ import (
 type Deps struct {
 	Store    db.Querier
 	Redis    *redis.Client
-	Nats     *nats.Client
+	Broker   *broker.Client
 	Hub      *drivers.Hub
 	Validate *network.RequestValidator
 	Auth     *auth.Manager
@@ -53,7 +53,7 @@ func Register(api *network.Api, deps Deps) {
 	rides.Register(api, rides.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
-		JS:         deps.Nats.JS,
+		Broker:     deps.Broker,
 		OSRM:       deps.OSRM,
 		Validator:  deps.Validate,
 		Middleware: mw,
@@ -61,8 +61,8 @@ func Register(api *network.Api, deps Deps) {
 }
 
 // sets up every feature's NATS streams and consumers
-func RegisterEvents(ctx context.Context, client *nats.Client, rdb *redis.Client, store db.Querier, logger *zerolog.Logger) error {
-	features := []func(context.Context, *nats.Client, *redis.Client, db.Querier, *zerolog.Logger) error{
+func RegisterEvents(ctx context.Context, client *broker.Client, rdb *redis.Client, store db.Querier, logger *zerolog.Logger) error {
+	features := []func(context.Context, *broker.Client, *redis.Client, db.Querier, *zerolog.Logger) error{
 		rides.RegisterEvents,
 	}
 

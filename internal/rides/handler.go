@@ -8,13 +8,13 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mohammed-r9/taxi-api/broker"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/auth"
 	"github.com/mohammed-r9/taxi-api/internal/drivers"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/mohammed-r9/taxi-api/internal/network"
-	"github.com/nats-io/nats.go/jetstream"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 )
@@ -27,7 +27,7 @@ const (
 type Deps struct {
 	Store      db.Querier
 	Redis      *redis.Client
-	JS         jetstream.JetStream
+	Broker     *broker.Client
 	OSRM       *geo.OSRMClient
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware
@@ -116,7 +116,7 @@ func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *a
 		return nil, apperrors.Here(err)
 	}
 
-	err = publishRideDispatch(ctx, h.JS, RideDispatchEvent{
+	err = publishRideDispatch(ctx, h.Broker, RideDispatchEvent{
 		RideID:      rideID,
 		UserID:      user.UserID,
 		Origin:      ride.Origin,
