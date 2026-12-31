@@ -51,12 +51,13 @@ func loadEnv() (env, error) {
 			Password: r.optional("REDIS_PASSWORD", ""),
 		},
 		S3: storage.Config{
-			Endpoint:     r.optional("S3_ENDPOINT", ""),
-			Region:       r.optional("S3_REGION", "us-east-1"),
-			AccessKey:    r.required("S3_ACCESS_KEY"),
-			SecretKey:    r.required("S3_SECRET_KEY"),
-			Bucket:       r.required("S3_BUCKET"),
-			UsePathStyle: r.optional("S3_USE_PATH_STYLE", "true") == "true",
+			Endpoint:       r.optional("S3_ENDPOINT", ""),
+			PublicEndpoint: r.optional("S3_PUBLIC_ENDPOINT", ""),
+			Region:         r.optional("S3_REGION", "us-east-1"),
+			AccessKey:      r.required("S3_ACCESS_KEY"),
+			SecretKey:      r.required("S3_SECRET_KEY"),
+			Bucket:         r.required("S3_BUCKET"),
+			UsePathStyle:   r.optional("S3_USE_PATH_STYLE", "true") == "true",
 		},
 		NatsURL: r.optional("NATS_URL", ""), // empty falls back to the NATS default URL
 

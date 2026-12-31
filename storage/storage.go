@@ -20,12 +20,13 @@ import (
 )
 
 type Config struct {
-	Endpoint     string
-	Region       string
-	AccessKey    string
-	SecretKey    string
-	Bucket       string
-	UsePathStyle bool
+	Endpoint       string
+	PublicEndpoint string
+	Region         string
+	AccessKey      string
+	SecretKey      string
+	Bucket         string
+	UsePathStyle   bool
 }
 
 type Store interface {
@@ -36,8 +37,9 @@ type Store interface {
 }
 
 type Client struct {
-	client *s3.Client
-	bucket string
+	client        *s3.Client
+	presignClient *s3.Client
+	bucket        string
 }
 
 var _ Store = (*Client)(nil)
@@ -52,18 +54,25 @@ func Init(cfg Config) (*Client, error) {
 	if cfg.Region == "" {
 		cfg.Region = "us-east-1"
 	}
+	creds := credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, "")
 	opts := s3.Options{
 		Region:       cfg.Region,
-		Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, ""),
+		Credentials:  creds,
 		UsePathStyle: cfg.UsePathStyle,
 	}
 	if cfg.Endpoint != "" {
 		opts.BaseEndpoint = aws.String(cfg.Endpoint)
 	}
 
+	presignOpts := opts
+	if cfg.PublicEndpoint != "" {
+		presignOpts.BaseEndpoint = aws.String(cfg.PublicEndpoint)
+	}
+
 	client := &Client{
-		client: s3.New(opts),
-		bucket: cfg.Bucket,
+		client:        s3.New(opts),
+		presignClient: s3.New(presignOpts),
+		bucket:        cfg.Bucket,
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -77,15 +86,15 @@ func Init(cfg Config) (*Client, error) {
 
 // detects the body's content type, validates it, and uploads the object
 func (c *Client) PutObject(ctx context.Context, key string, body io.Reader, allowedMIMETypes ...string) (string, error) {
-	var sniffed bytes.Buffer
-	detected, err := mimetype.DetectReader(io.TeeReader(body, &sniffed))
+	data, err := io.ReadAll(body)
 	if err != nil {
 		return "", apperrors.Here(fmt.Errorf("read object %s: %w", key, err))
 	}
-	if sniffed.Len() == 0 {
+	if len(data) == 0 {
 		return "", apperrors.Here(apperrors.MissingFile)
 	}
 
+	detected := mimetype.Detect(data)
 	mediaType, _, err := mime.ParseMediaType(detected.String())
 	if err != nil {
 		return "", apperrors.Here(fmt.Errorf("parse content type %q: %w", detected.String(), err))
@@ -97,7 +106,7 @@ func (c *Client) PutObject(ctx context.Context, key string, body io.Reader, allo
 	_, err = c.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(c.bucket),
 		Key:         aws.String(key),
-		Body:        io.MultiReader(bytes.NewReader(sniffed.Bytes()), body),
+		Body:        bytes.NewReader(data),
 		ContentType: aws.String(mediaType),
 	})
 	if err != nil {
@@ -145,7 +154,7 @@ func (c *Client) DeleteObject(ctx context.Context, key string) error {
 }
 
 func (c *Client) PresignedURL(ctx context.Context, key string, ttl time.Duration) (string, error) {
-	presigner := s3.NewPresignClient(c.client)
+	presigner := s3.NewPresignClient(c.presignClient)
 	req, err := presigner.PresignGetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(c.bucket),
 		Key:    aws.String(key),
