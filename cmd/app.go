@@ -22,6 +22,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/repository"
 	"github.com/mohammed-r9/taxi-api/internal/router"
+	"github.com/mohammed-r9/taxi-api/storage"
 	"github.com/rs/zerolog"
 )
 
@@ -31,13 +32,14 @@ const (
 )
 
 type application struct {
-	addr   string
-	env    env
-	api    *network.Api
-	db     *pgxpool.Pool
-	broker *broker.Client
-	wsHub  *drivers.Hub
-	logger *zerolog.Logger
+	addr    string
+	env     env
+	api     *network.Api
+	db      *pgxpool.Pool
+	broker  *broker.Client
+	storage storage.Store
+	wsHub   *drivers.Hub
+	logger  *zerolog.Logger
 }
 
 func (a *application) run() error {
@@ -126,6 +128,10 @@ func (a *application) mount() {
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to initialize broker")
 	}
+	storageClient, err := storage.Init(a.env.S3)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("failed to initialize storage")
+	}
 	store := repository.NewCachedQuerier(db.NewStore(postgres), repository.NewRedisCache(redisdb))
 	if err := router.RegisterEvents(context.Background(), brokerClient, redisdb, store, logger); err != nil {
 		logger.Fatal().Err(err).Msg("failed to register events")
@@ -138,6 +144,7 @@ func (a *application) mount() {
 
 	a.db = postgres
 	a.broker = brokerClient
+	a.storage = storageClient
 	a.wsHub = wsHub
 	a.api = network.NewApi(e, validator)
 	a.api.Logger = logger
@@ -145,6 +152,7 @@ func (a *application) mount() {
 		Store:    store,
 		Redis:    redisdb,
 		Broker:   brokerClient,
+		Storage:  storageClient,
 		Hub:      wsHub,
 		Validate: validator,
 		Auth:     authManager,

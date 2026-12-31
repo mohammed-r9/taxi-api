@@ -9,6 +9,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/mohammed-r9/taxi-api/db"
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
+	"github.com/mohammed-r9/taxi-api/storage"
 )
 
 type env struct {
@@ -18,6 +19,7 @@ type env struct {
 
 	Postgres db.PostgresConfig
 	Redis    db.RedisConfig
+	S3       storage.Config
 	NatsURL  string
 
 	JWTSecret             string
@@ -48,7 +50,15 @@ func loadEnv() (env, error) {
 			Addr:     r.required("REDIS_ADDR"),
 			Password: r.optional("REDIS_PASSWORD", ""),
 		},
-		NatsURL: r.optional("NATS_URL", ""), // empty falls back to nats.DefaultURL
+		S3: storage.Config{
+			Endpoint:     r.optional("S3_ENDPOINT", ""),
+			Region:       r.optional("S3_REGION", "us-east-1"),
+			AccessKey:    r.required("S3_ACCESS_KEY"),
+			SecretKey:    r.required("S3_SECRET_KEY"),
+			Bucket:       r.required("S3_BUCKET"),
+			UsePathStyle: r.optional("S3_USE_PATH_STYLE", "true") == "true",
+		},
+		NatsURL: r.optional("NATS_URL", ""), // empty falls back to the NATS default URL
 
 		JWTSecret:             r.required("JWT_SECRET"),
 		MasterEncryptionKeyV1: r.required("MASTER_ENCRYPTION_KEY_V1"),

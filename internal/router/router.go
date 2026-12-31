@@ -12,6 +12,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/rides"
 	"github.com/mohammed-r9/taxi-api/internal/users"
+	"github.com/mohammed-r9/taxi-api/storage"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 )
@@ -21,6 +22,7 @@ type Deps struct {
 	Store    db.Querier
 	Redis    *redis.Client
 	Broker   *broker.Client
+	Storage  storage.Store
 	Hub      *drivers.Hub
 	Validate *network.RequestValidator
 	Auth     *auth.Manager
