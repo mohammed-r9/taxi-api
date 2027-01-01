@@ -158,7 +158,7 @@ func (d *Dispatcher) handleRideDispatch(ctx context.Context, msg jetstream.Msg) 
 		return
 	}
 
-	if err := publishRideExpansion(ctx, d.client, event.RideID); err != nil {
+	if err := publishRideExpansion(ctx, d.logger, d.client, event.RideID); err != nil {
 		d.logger.Error().
 			Err(err).
 			Int64("ride_id", event.RideID).
@@ -174,6 +174,10 @@ func (d *Dispatcher) handleRideDispatch(ctx context.Context, msg jetstream.Msg) 
 		Msg("ride candidates notified")
 
 	_ = msg.Ack()
+	d.logger.Info().
+		Str("stream", natsRideStream).
+		Str("subject", msg.Subject()).
+		Msg("message consumed successfully")
 }
 
 // finds drivers within rings of the ride origin and notifies the ones
@@ -247,6 +251,10 @@ func (d *Dispatcher) notifyCandidates(_ context.Context, state rideSearchState, 
 	if err := d.client.Publish(drivers.RideCandidatesSubject, payload); err != nil {
 		return apperrors.Here(err)
 	}
+
+	d.logger.Info().
+		Str("subject", drivers.RideCandidatesSubject).
+		Msg("message published")
 	return nil
 }
 

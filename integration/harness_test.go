@@ -172,6 +172,7 @@ func newTestApp(t *testing.T) *testApp {
 	})
 	require.NoError(t, err)
 	_ = brokerClient.JS.DeleteStream(ctx, "RIDES")
+	_ = brokerClient.JS.DeleteStream(ctx, "USERS")
 
 	logger := zerolog.Nop()
 	authManager, err := auth.NewManager(auth.Config{
@@ -189,7 +190,15 @@ func newTestApp(t *testing.T) *testApp {
 	}))
 
 	store := repository.NewCachedQuerier(db.NewStore(testPool), repository.NewRedisCache(redisClient))
-	require.NoError(t, router.RegisterEvents(ctx, brokerClient, redisClient, store, &logger))
+	require.NoError(t, router.RegisterEvents(
+		ctx,
+		brokerClient,
+		redisClient,
+		store,
+		&fakeMailer{},
+		"http://localhost:8080",
+		&logger,
+	))
 
 	hub, err := drivers.NewHub(brokerClient, &logger)
 	require.NoError(t, err)
@@ -201,15 +210,17 @@ func newTestApp(t *testing.T) *testApp {
 	api := network.NewApi(e, network.NewRequestValidator())
 	api.Logger = &logger
 	router.Register(api, router.Deps{
-		Store:    store,
-		Redis:    redisClient,
-		Broker:   brokerClient,
-		Storage:  fakeStore,
-		Hub:      hub,
-		Validate: api.Validator,
-		Auth:     authManager,
-		OSRM:     geo.NewOSRMClient(osrm.URL, osrm.Client()),
-		IsDev:    true,
+		Store:          store,
+		Redis:          redisClient,
+		Broker:         brokerClient,
+		Storage:        fakeStore,
+		Hub:            hub,
+		Validate:       api.Validator,
+		Auth:           authManager,
+		OSRM:           geo.NewOSRMClient(osrm.URL, osrm.Client()),
+		BackendBaseURL: "http://localhost:8080",
+		IsDev:          true,
+		Logger:         &logger,
 	})
 
 	server := httptest.NewServer(e)

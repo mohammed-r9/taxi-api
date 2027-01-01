@@ -1,22 +1,14 @@
 -- +goose Up
 CREATE EXTENSION IF NOT EXISTS postgis;
 
--- +goose StatementBegin
-DO $$
-BEGIN
-    CREATE TYPE ride_status AS ENUM (
-        'requested',
-        'driver_assigned',
-        'driver_arrived',
-        'in_progress',
-        'completed',
-        'cancelled'
-    );
-EXCEPTION
-    WHEN duplicate_object THEN NULL;
-END
-$$;
--- +goose StatementEnd
+CREATE TYPE ride_status AS ENUM (
+    'requested',
+    'driver_assigned',
+    'driver_arrived',
+    'in_progress',
+    'completed',
+    'cancelled'
+);
 
 CREATE TABLE IF NOT EXISTS rides (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

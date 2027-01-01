@@ -10,6 +10,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/apperrors"
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/rs/zerolog"
 )
 
 type RideDispatchEvent struct {
@@ -21,7 +22,7 @@ type RideDispatchEvent struct {
 	ETA         time.Time    `json:"eta"`
 }
 
-func publishRideDispatch(ctx context.Context, client *broker.Client, event RideDispatchEvent) error {
+func publishRideDispatch(ctx context.Context, logger *zerolog.Logger, client *broker.Client, event RideDispatchEvent) error {
 	payload, err := json.Marshal(event)
 	if err != nil {
 		return apperrors.Here(err)
@@ -37,5 +38,10 @@ func publishRideDispatch(ctx context.Context, client *broker.Client, event RideD
 	if err != nil {
 		return apperrors.Here(err)
 	}
+
+	logger.Info().
+		Str("stream", natsRideStream).
+		Str("subject", natsRideDispatch).
+		Msg("message published to jetstream")
 	return nil
 }

@@ -94,3 +94,8 @@ SELECT
 FROM sessions s
 JOIN users u ON s.user_id = u.id
 WHERE refresh_token = @refresh_token;
+
+-- name: VerifyUserEmail :execrows
+UPDATE users
+	SET verified_at = NOW()
+WHERE id = @id;

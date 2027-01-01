@@ -16,14 +16,14 @@ func Register(api *network.Api, deps Deps) {
 		Summary: "Update Driver Location",
 		Tag:     "Drivers",
 		Status:  http.StatusOK,
-	}, h.UpdateLocation, mw.Auth("driver.location.update"))
+	}, h.UpdateLocation, mw.Auth(true, "driver.location.update"))
 
 	api.HandleAuthed(http.MethodPost, "/api/v1/drivers/ws-ticket", network.Route{
 		ID:      "createDriverWSTicket",
 		Summary: "Create Driver WebSocket Ticket",
 		Tag:     "Drivers",
 		Status:  http.StatusOK,
-	}, h.CreateWSTicket, mw.Auth("driver.notifications.read"), mw.RateLimit(network.Policy{
+	}, h.CreateWSTicket, mw.Auth(true, "driver.notifications.read"), mw.RateLimit(network.Policy{
 		Attempts: 10,
 		Window:   time.Minute,
 	}, network.RateLimitByUserID))

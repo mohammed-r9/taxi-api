@@ -13,6 +13,8 @@ const (
 	MFAAlreadyEnabled
 	MFANotConfigured
 	InvalidChallengeToken
+	EmailAlreadyVerified
+	UserEmailNotVerified
 
 	// new errors should be added above this line
 	authErrorCount
@@ -68,6 +70,16 @@ var authErrorTable = [authErrorCount]errorInfo{
 		message: "invalid or expired challenge token",
 		code:    "INVALID_CHALLENGE_TOKEN",
 		status:  http.StatusUnauthorized,
+	},
+	EmailAlreadyVerified: {
+		message: "email is already verified",
+		code:    "EMAIL_ALREADY_VERIFIED",
+		status:  http.StatusConflict,
+	},
+	UserEmailNotVerified: {
+		message: "email is not verified",
+		code:    "USER_EMAIL_NOT_VERIFIED",
+		status:  http.StatusForbidden,
 	},
 }
 

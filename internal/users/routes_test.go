@@ -28,6 +28,8 @@ func TestUsersRoutesAreRegistered(t *testing.T) {
 	for _, path := range []string{
 		`"/api/v1/users/register"`,
 		`"/api/v1/users/login"`,
+		`"/api/v1/users/verify"`,
+		`"/api/v1/users/verify/resend"`,
 		`"/api/v1/users/me"`,
 		`"/api/v1/users/mfa/setup"`,
 		`"/api/v1/users/mfa/enable"`,

@@ -12,6 +12,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/geo"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/redis/go-redis/v9"
+	"github.com/rs/zerolog"
 )
 
 type RideExpansionEvent struct {
@@ -35,7 +36,7 @@ func (s rideSearchState) acceptRadiusMeters() float64 {
 	return searchAcceptBaseRadiusMeters + float64(extraRings)*searchRadiusPerRingMeters
 }
 
-func publishRideExpansion(ctx context.Context, client *broker.Client, rideID int64) error {
+func publishRideExpansion(ctx context.Context, logger *zerolog.Logger, client *broker.Client, rideID int64) error {
 	payload, err := json.Marshal(RideExpansionEvent{RideID: rideID})
 	if err != nil {
 		return apperrors.Here(err)
@@ -49,6 +50,11 @@ func publishRideExpansion(ctx context.Context, client *broker.Client, rideID int
 	if err != nil {
 		return apperrors.Here(err)
 	}
+
+	logger.Info().
+		Str("stream", natsRideStream).
+		Str("subject", natsRideExpand).
+		Msg("message published to jetstream")
 	return nil
 }
 
@@ -149,6 +155,10 @@ func (d *Dispatcher) handleRideExpansion(ctx context.Context, msg jetstream.Msg)
 	}
 	if !exists {
 		_ = msg.Ack()
+		d.logger.Info().
+			Str("stream", natsRideStream).
+			Str("subject", msg.Subject()).
+			Msg("message consumed successfully")
 		return
 	}
 
@@ -168,6 +178,10 @@ func (d *Dispatcher) handleRideExpansion(ctx context.Context, msg jetstream.Msg)
 			return
 		}
 		_ = msg.Ack()
+		d.logger.Info().
+			Str("stream", natsRideStream).
+			Str("subject", msg.Subject()).
+			Msg("message consumed successfully")
 		return
 	}
 

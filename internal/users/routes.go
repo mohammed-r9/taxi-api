@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	mfaRateLimitWindow    = 15 * time.Minute
-	avatarRateLimitWindow = 15 * time.Minute
+	mfaRateLimitWindow          = 15 * time.Minute
+	avatarRateLimitWindow       = 15 * time.Minute
+	verificationRateLimitWindow = 15 * time.Minute
 )
 
 func Register(api *network.Api, deps Deps) {
@@ -30,12 +31,37 @@ func Register(api *network.Api, deps Deps) {
 		Status:  http.StatusOK,
 	}, h.Login)
 
+	api.Handle(http.MethodGet, "/api/v1/users/verify", network.Route{
+		ID:      "verifyEmail",
+		Summary: "Verify an email address",
+		Tag:     "Users",
+		Status:  http.StatusOK,
+	}, h.VerifyUserEmail,
+		mw.RateLimit(network.Policy{
+			Attempts: 10,
+			Window:   verificationRateLimitWindow,
+		}, network.RateLimitByIP),
+	)
+
+	api.HandleAuthed(http.MethodPost, "/api/v1/users/verify/resend", network.Route{
+		ID:      "resendVerificationEmail",
+		Summary: "Resend the verification email",
+		Tag:     "Users",
+		Status:  http.StatusOK,
+	}, h.ResendVerificationEmail,
+		mw.Auth(false),
+		mw.RateLimit(network.Policy{
+			Attempts: 5,
+			Window:   verificationRateLimitWindow,
+		}, network.RateLimitByUserID),
+	)
+
 	api.HandleAuthed(http.MethodGet, "/api/v1/users/me", network.Route{
 		ID:      "getCurrentUser",
 		Summary: "Get the authenticated user",
 		Tag:     "Users",
 		Status:  http.StatusOK,
-	}, h.Me, mw.Auth())
+	}, h.Me, mw.Auth(false))
 
 	api.HandleAuthed(http.MethodPut, "/api/v1/users/me/avatar", network.Route{
 		ID:      "updateAvatar",
@@ -43,7 +69,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Users",
 		Status:  http.StatusOK,
 	}, h.UpdateAvatar,
-		mw.Auth(),
+		mw.Auth(false),
 		mw.RateLimit(network.Policy{
 			Attempts: 5,
 			Window:   avatarRateLimitWindow,
@@ -57,7 +83,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Users",
 		Status:  http.StatusOK,
 	}, h.RemoveAvatar,
-		mw.Auth(),
+		mw.Auth(false),
 		mw.RateLimit(network.Policy{
 			Attempts: 5,
 			Window:   avatarRateLimitWindow,
@@ -70,7 +96,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Users",
 		Status:  http.StatusOK,
 	}, h.SetupMFA,
-		mw.Auth(),
+		mw.Auth(false),
 		mw.RateLimit(network.Policy{
 			Attempts: 5,
 			Window:   mfaRateLimitWindow,
@@ -83,7 +109,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Users",
 		Status:  http.StatusOK,
 	}, h.EnableMFA,
-		mw.Auth(),
+		mw.Auth(false),
 		mw.RateLimit(network.Policy{
 			Attempts: 5,
 			Window:   mfaRateLimitWindow,

@@ -17,7 +17,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.RequestRide,
-		mw.Auth("ride.create"),
+		mw.Auth(true, "ride.create"),
 		mw.RateLimit(network.Policy{
 			Attempts: 5,
 			Window:   2 * time.Minute,
@@ -29,7 +29,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.ConfirmRide,
-		mw.Auth("ride.create"))
+		mw.Auth(true, "ride.create"))
 
 	api.HandleAuthed(http.MethodGet, "/api/v1/rides/:id", network.Route{
 		ID:      "RideStatus",
@@ -37,7 +37,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.GetRideStatus,
-		mw.Auth("ride.read"))
+		mw.Auth(true, "ride.read"))
 
 	api.HandleAuthed(http.MethodPatch, "/api/v1/rides/:id/accept", network.Route{
 		ID:      "RideAccept",
@@ -45,7 +45,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.AcceptRide,
-		mw.Auth("ride.accept"))
+		mw.Auth(true, "ride.accept"))
 
 	api.HandleAuthed(http.MethodPatch, "/api/v1/rides/:id/complete", network.Route{
 		ID:      "RideComplete",
@@ -53,7 +53,7 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.CompleteRide,
-		mw.Auth("ride.complete"))
+		mw.Auth(true, "ride.complete"))
 
 	api.HandleAuthed(http.MethodPatch, "/api/v1/rides/:id/cancel", network.Route{
 		ID:      "RideCancel",
@@ -61,5 +61,5 @@ func Register(api *network.Api, deps Deps) {
 		Tag:     "Rides",
 		Status:  http.StatusOK,
 	}, handler.CancelRide,
-		mw.Auth("ride.cancel"))
+		mw.Auth(true, "ride.cancel"))
 }

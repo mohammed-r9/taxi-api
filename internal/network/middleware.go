@@ -33,7 +33,7 @@ func NewMiddleware(store db.Querier, rdb *redis.Client, authManager *auth.Manage
 	return &Middleware{store: store, rdb: rdb, auth: authManager, dev: dev}
 }
 
-func (m *Middleware) Auth(permissions ...string) echo.MiddlewareFunc {
+func (m *Middleware) Auth(requireEmailVerified bool, permissions ...string) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			header := c.Request().Header.Get("Authorization")
@@ -46,7 +46,7 @@ func (m *Middleware) Auth(permissions ...string) echo.MiddlewareFunc {
 				return apperrors.Here(apperrors.InvalidToken)
 			}
 
-			user, err := m.auth.ValidateAccessToken(token)
+			user, err := m.auth.ValidateAccessToken(token, requireEmailVerified)
 			if err != nil {
 				return apperrors.Here(err)
 			}

@@ -71,3 +71,7 @@ type RefreshInput struct {
 type RefreshResponse struct {
 	Token string `json:"access_token"`
 }
+
+type VerifyEmailInput struct {
+	Token string `query:"t" validate:"required"`
+}

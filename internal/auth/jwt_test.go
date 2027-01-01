@@ -24,13 +24,13 @@ func TestValidateAccessTokenMapsExpiredToken(t *testing.T) {
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("test-secret"))
 	require.NoError(t, err)
 
-	_, err = m.ValidateAccessToken(token)
+	_, err = m.ValidateAccessToken(token, false)
 	require.ErrorIs(t, err, apperrors.ExpiredToken)
 }
 
 func TestValidateAccessTokenMapsMalformedToken(t *testing.T) {
 	m := newTestManager(t)
-	_, err := m.ValidateAccessToken("not-a-jwt")
+	_, err := m.ValidateAccessToken("not-a-jwt", false)
 	require.ErrorIs(t, err, apperrors.InvalidToken)
 }
 
@@ -39,7 +39,7 @@ func TestAccessTokenRoundTrip(t *testing.T) {
 	token, err := m.GenerateAccessToken(UserAccessData{UserID: 7, RoleID: 2})
 	require.NoError(t, err)
 
-	data, err := m.ValidateAccessToken(token)
+	data, err := m.ValidateAccessToken(token, false)
 	require.NoError(t, err)
 	require.Equal(t, int64(7), data.UserID)
 	require.Equal(t, int64(2), data.RoleID)

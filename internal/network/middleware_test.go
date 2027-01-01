@@ -38,7 +38,7 @@ func TestAuthPopulatesHandlerContext(t *testing.T) {
 		}
 		output := authTestOutput("ok")
 		return &output, nil
-	}, NewMiddleware(nil, nil, authManager, false).Auth())
+	}, NewMiddleware(nil, nil, authManager, false).Auth(false))
 
 	request := httptest.NewRequest(http.MethodGet, "/protected", nil)
 	request.Header.Set("Authorization", "Bearer "+token)
@@ -66,7 +66,7 @@ func TestHandleInjectsUserAccess(t *testing.T) {
 		}
 		output := authTestOutput("ok")
 		return &output, nil
-	}, NewMiddleware(nil, nil, authManager, false).Auth())
+	}, NewMiddleware(nil, nil, authManager, false).Auth(false))
 
 	request := httptest.NewRequest(http.MethodGet, "/protected-injected", nil)
 	request.Header.Set("Authorization", "Bearer "+token)
@@ -86,7 +86,7 @@ func TestAuthRejectsMissingHeader(t *testing.T) {
 	}, func(context.Context, *struct{}) (*authTestOutput, error) {
 		output := authTestOutput("ok")
 		return &output, nil
-	}, NewMiddleware(nil, nil, newTestAuthManager(t), false).Auth())
+	}, NewMiddleware(nil, nil, newTestAuthManager(t), false).Auth(false))
 
 	recorder := httptest.NewRecorder()
 	e.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/protected", nil))

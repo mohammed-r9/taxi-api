@@ -24,3 +24,15 @@ func HashPassword(plainText string) (string, error) {
 func ComparePassword(params ComparePasswordParams) (bool, error) {
 	return argon2id.ComparePasswordAndHash(params.Password, params.StoredHash)
 }
+
+var dummyHash = func() string {
+	hash, err := HashPassword("dummy-password")
+	if err != nil {
+		panic(err)
+	}
+	return hash
+}()
+
+func CompareDummyPassword(plainText string) {
+	_, _ = argon2id.ComparePasswordAndHash(plainText, dummyHash)
+}

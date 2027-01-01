@@ -118,8 +118,9 @@ func (h *Handler) VerifyMFA(ctx context.Context, in *MFAVerifyInput) (*network.B
 	}
 
 	accessToken, err := h.Auth.GenerateAccessToken(auth.UserAccessData{
-		UserID: user.ID,
-		RoleID: user.RoleID,
+		UserID:        user.ID,
+		RoleID:        user.RoleID,
+		EmailVerified: user.VerifiedAt != nil,
 	})
 	if err != nil {
 		return nil, apperrors.Here(err)

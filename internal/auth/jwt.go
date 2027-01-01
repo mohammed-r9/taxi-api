@@ -20,14 +20,14 @@ const (
 )
 
 type UserAccessData struct {
-	UserID int64  `json:"user_id"`
-	RoleID int64  `json:"role_id"`
-	Scope  string `json:"scope"`
+	UserID        int64  `json:"-"`
+	RoleID        int64  `json:"role_id"`
+	Scope         string `json:"scope"`
+	EmailVerified bool   `json:"email_verified"`
 }
 
 type userAccessClaims struct {
-	RoleID int64  `json:"role_id"`
-	Scope  string `json:"scope"`
+	UserAccessData
 	jwt.RegisteredClaims
 }
 
@@ -45,8 +45,11 @@ func (m *Manager) GenerateAccessToken(user UserAccessData) (string, error) {
 	now := time.Now()
 
 	claims := userAccessClaims{
-		RoleID: user.RoleID,
-		Scope:  ScopeAccess,
+		UserAccessData: UserAccessData{
+			RoleID:        user.RoleID,
+			Scope:         ScopeAccess,
+			EmailVerified: user.EmailVerified,
+		},
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   strconv.FormatInt(user.UserID, 10),
 			Audience:  jwt.ClaimStrings{tokenAudience},
@@ -59,7 +62,7 @@ func (m *Manager) GenerateAccessToken(user UserAccessData) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.jwtSecret)
 }
 
-func (m *Manager) ValidateAccessToken(tokenString string) (UserAccessData, error) {
+func (m *Manager) ValidateAccessToken(tokenString string, requireVerification bool) (UserAccessData, error) {
 	claims := &userAccessClaims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, m.keyFunc, jwt.WithAudience(tokenAudience))
 	if err != nil {
@@ -86,10 +89,15 @@ func (m *Manager) ValidateAccessToken(tokenString string) (UserAccessData, error
 		return UserAccessData{}, apperrors.InvalidToken
 	}
 
+	if requireVerification && !claims.EmailVerified {
+		return UserAccessData{}, apperrors.UserEmailNotVerified
+	}
+
 	return UserAccessData{
-		UserID: userID,
-		RoleID: claims.RoleID,
-		Scope:  claims.Scope,
+		UserID:        userID,
+		RoleID:        claims.RoleID,
+		Scope:         claims.Scope,
+		EmailVerified: claims.EmailVerified,
 	}, nil
 }
 

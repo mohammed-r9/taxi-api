@@ -31,6 +31,7 @@ type Deps struct {
 	OSRM       *geo.OSRMClient
 	Validator  *network.RequestValidator
 	Middleware *network.Middleware
+	Logger     *zerolog.Logger
 }
 
 type Handler struct {
@@ -38,6 +39,10 @@ type Handler struct {
 }
 
 func New(deps Deps) *Handler {
+	if deps.Logger == nil {
+		nop := zerolog.Nop()
+		deps.Logger = &nop
+	}
 	return &Handler{Deps: deps}
 }
 
@@ -116,7 +121,7 @@ func (h *Handler) ConfirmRide(ctx context.Context, in *ConfirmRideInput, user *a
 		return nil, apperrors.Here(err)
 	}
 
-	err = publishRideDispatch(ctx, h.Broker, RideDispatchEvent{
+	err = publishRideDispatch(ctx, h.Logger, h.Broker, RideDispatchEvent{
 		RideID:      rideID,
 		UserID:      user.UserID,
 		Origin:      ride.Origin,

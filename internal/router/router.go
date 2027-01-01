@@ -12,6 +12,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/rides"
 	"github.com/mohammed-r9/taxi-api/internal/users"
+	"github.com/mohammed-r9/taxi-api/mailer"
 	"github.com/mohammed-r9/taxi-api/storage"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
@@ -19,15 +20,17 @@ import (
 
 // Deps holds the shared dependencies passed to feature packages.
 type Deps struct {
-	Store    db.Querier
-	Redis    *redis.Client
-	Broker   *broker.Client
-	Storage  storage.Store
-	Hub      *drivers.Hub
-	Validate *network.RequestValidator
-	Auth     *auth.Manager
-	OSRM     *geo.OSRMClient
-	IsDev    bool
+	Store          db.Querier
+	Redis          *redis.Client
+	Broker         *broker.Client
+	Storage        storage.Store
+	Hub            *drivers.Hub
+	Validate       *network.RequestValidator
+	Auth           *auth.Manager
+	OSRM           *geo.OSRMClient
+	BackendBaseURL string
+	IsDev          bool
+	Logger         *zerolog.Logger
 }
 
 // Register initializes the HTTP engine and wires every feature's routes.
@@ -41,10 +44,13 @@ func Register(api *network.Api, deps Deps) {
 	users.Register(api, users.Deps{
 		Store:      deps.Store,
 		Redis:      deps.Redis,
+		Broker:     deps.Broker,
 		Storage:    deps.Storage,
+		BaseURL:    deps.BackendBaseURL,
 		Auth:       deps.Auth,
 		Validator:  deps.Validate,
 		Middleware: mw,
+		Logger:     deps.Logger,
 	})
 	drivers.Register(api, drivers.Deps{
 		Store:      deps.Store,
@@ -60,11 +66,24 @@ func Register(api *network.Api, deps Deps) {
 		OSRM:       deps.OSRM,
 		Validator:  deps.Validate,
 		Middleware: mw,
+		Logger:     deps.Logger,
 	})
 }
 
 // sets up every feature's NATS streams and consumers
-func RegisterEvents(ctx context.Context, client *broker.Client, rdb *redis.Client, store db.Querier, logger *zerolog.Logger) error {
+func RegisterEvents(
+	ctx context.Context,
+	client *broker.Client,
+	rdb *redis.Client,
+	store db.Querier,
+	m mailer.Mailer,
+	baseURL string,
+	logger *zerolog.Logger,
+) error {
+	if err := users.RegisterEvents(ctx, client, m, baseURL, logger); err != nil {
+		return err
+	}
+
 	features := []func(context.Context, *broker.Client, *redis.Client, db.Querier, *zerolog.Logger) error{
 		rides.RegisterEvents,
 	}

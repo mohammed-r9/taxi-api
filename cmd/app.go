@@ -22,6 +22,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/repository"
 	"github.com/mohammed-r9/taxi-api/internal/router"
+	"github.com/mohammed-r9/taxi-api/mailer"
 	"github.com/mohammed-r9/taxi-api/storage"
 	"github.com/rs/zerolog"
 )
@@ -38,6 +39,7 @@ type application struct {
 	db      *pgxpool.Pool
 	broker  *broker.Client
 	storage storage.Store
+	mailer  mailer.Mailer
 	wsHub   *drivers.Hub
 	logger  *zerolog.Logger
 }
@@ -132,8 +134,24 @@ func (a *application) mount() {
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to initialize storage")
 	}
+	mailerClient, err := mailer.Init(mailer.Config{
+		APIKey:   a.env.ResendAPIKey,
+		From:     a.env.MailFrom,
+		FromName: a.env.MailFromName,
+	})
+	if err != nil {
+		logger.Fatal().Err(err).Msg("failed to initialize mailer")
+	}
 	store := repository.NewCachedQuerier(db.NewStore(postgres), repository.NewRedisCache(redisdb))
-	if err := router.RegisterEvents(context.Background(), brokerClient, redisdb, store, logger); err != nil {
+	if err := router.RegisterEvents(
+		context.Background(),
+		brokerClient,
+		redisdb,
+		store,
+		mailerClient,
+		a.env.BackendBaseURL,
+		logger,
+	); err != nil {
 		logger.Fatal().Err(err).Msg("failed to register events")
 	}
 	wsHub, err := drivers.NewHub(brokerClient, logger)
@@ -145,19 +163,22 @@ func (a *application) mount() {
 	a.db = postgres
 	a.broker = brokerClient
 	a.storage = storageClient
+	a.mailer = mailerClient
 	a.wsHub = wsHub
 	a.api = network.NewApi(e, validator)
 	a.api.Logger = logger
 	router.Register(a.api, router.Deps{
-		Store:    store,
-		Redis:    redisdb,
-		Broker:   brokerClient,
-		Storage:  storageClient,
-		Hub:      wsHub,
-		Validate: validator,
-		Auth:     authManager,
-		OSRM:     geo.NewOSRMClient(a.env.OSRMBaseURL, &http.Client{Timeout: osrmTimeout}),
-		IsDev:    a.env.IsDev,
+		Store:          store,
+		Redis:          redisdb,
+		Broker:         brokerClient,
+		Storage:        storageClient,
+		Hub:            wsHub,
+		Validate:       validator,
+		Auth:           authManager,
+		OSRM:           geo.NewOSRMClient(a.env.OSRMBaseURL, &http.Client{Timeout: osrmTimeout}),
+		BackendBaseURL: a.env.BackendBaseURL,
+		IsDev:          a.env.IsDev,
+		Logger:         logger,
 	})
 }
 

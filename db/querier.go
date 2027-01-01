@@ -25,6 +25,7 @@ type Querier interface {
 	MarkRideNoDrivers(ctx context.Context, id int64) (int64, error)
 	SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretParams) error
 	UpdateUserAvatar(ctx context.Context, arg UpdateUserAvatarParams) (*string, error)
+	VerifyUserEmail(ctx context.Context, id int64) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)
