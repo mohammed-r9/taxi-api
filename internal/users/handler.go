@@ -20,15 +20,16 @@ import (
 )
 
 type Deps struct {
-	Store      db.Querier
-	Redis      *redis.Client
-	Broker     *broker.Client
-	Storage    storage.Store
-	BaseURL    string
-	Auth       *auth.Manager
-	Validator  *network.RequestValidator
-	Middleware *network.Middleware
-	Logger     *zerolog.Logger
+	Store           db.Querier
+	Redis           *redis.Client
+	Broker          *broker.Client
+	Storage         storage.Store
+	BackendBaseURL  string
+	FrontendBaseURL string
+	Auth            *auth.Manager
+	Validator       *network.RequestValidator
+	Middleware      *network.Middleware
+	Logger          *zerolog.Logger
 }
 
 type Handler struct {

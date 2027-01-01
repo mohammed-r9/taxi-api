@@ -197,6 +197,7 @@ func newTestApp(t *testing.T) *testApp {
 		store,
 		&fakeMailer{},
 		"http://localhost:8080",
+		"http://localhost:8080",
 		&logger,
 	))
 
@@ -210,17 +211,18 @@ func newTestApp(t *testing.T) *testApp {
 	api := network.NewApi(e, network.NewRequestValidator())
 	api.Logger = &logger
 	router.Register(api, router.Deps{
-		Store:          store,
-		Redis:          redisClient,
-		Broker:         brokerClient,
-		Storage:        fakeStore,
-		Hub:            hub,
-		Validate:       api.Validator,
-		Auth:           authManager,
-		OSRM:           geo.NewOSRMClient(osrm.URL, osrm.Client()),
-		BackendBaseURL: "http://localhost:8080",
-		IsDev:          true,
-		Logger:         &logger,
+		Store:           store,
+		Redis:           redisClient,
+		Broker:          brokerClient,
+		Storage:         fakeStore,
+		Hub:             hub,
+		Validate:        api.Validator,
+		Auth:            authManager,
+		OSRM:            geo.NewOSRMClient(osrm.URL, osrm.Client()),
+		BackendBaseURL:  "http://localhost:8080",
+		FrontendBaseURL: "http://localhost:8080",
+		IsDev:           true,
+		Logger:          &logger,
 	})
 
 	server := httptest.NewServer(e)

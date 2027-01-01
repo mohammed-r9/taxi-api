@@ -11,6 +11,7 @@ import (
 type Querier interface {
 	AssignRideDriver(ctx context.Context, arg AssignRideDriverParams) (int64, error)
 	CancelRide(ctx context.Context, arg CancelRideParams) (int64, error)
+	CleanupSessions(ctx context.Context) (int64, error)
 	CompleteRide(ctx context.Context, arg CompleteRideParams) (int64, error)
 	CreateRide(ctx context.Context, arg CreateRideParams) (int64, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
@@ -23,8 +24,10 @@ type Querier interface {
 	GetUserProfile(ctx context.Context, id int64) (GetUserProfileRow, error)
 	GetUserSession(ctx context.Context, refreshToken []byte) (GetUserSessionRow, error)
 	MarkRideNoDrivers(ctx context.Context, id int64) (int64, error)
+	RevokeUserSessions(ctx context.Context, userID int64) error
 	SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretParams) error
 	UpdateUserAvatar(ctx context.Context, arg UpdateUserAvatarParams) (*string, error)
+	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error)
 	VerifyUserEmail(ctx context.Context, id int64) (int64, error)
 }
 

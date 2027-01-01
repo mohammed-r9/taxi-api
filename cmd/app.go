@@ -22,6 +22,7 @@ import (
 	"github.com/mohammed-r9/taxi-api/internal/network"
 	"github.com/mohammed-r9/taxi-api/internal/repository"
 	"github.com/mohammed-r9/taxi-api/internal/router"
+	"github.com/mohammed-r9/taxi-api/internal/scheduler"
 	"github.com/mohammed-r9/taxi-api/mailer"
 	"github.com/mohammed-r9/taxi-api/storage"
 	"github.com/rs/zerolog"
@@ -33,15 +34,16 @@ const (
 )
 
 type application struct {
-	addr    string
-	env     env
-	api     *network.Api
-	db      *pgxpool.Pool
-	broker  *broker.Client
-	storage storage.Store
-	mailer  mailer.Mailer
-	wsHub   *drivers.Hub
-	logger  *zerolog.Logger
+	addr      string
+	env       env
+	api       *network.Api
+	db        *pgxpool.Pool
+	broker    *broker.Client
+	scheduler *scheduler.Scheduler
+	storage   storage.Store
+	mailer    mailer.Mailer
+	wsHub     *drivers.Hub
+	logger    *zerolog.Logger
 }
 
 func (a *application) run() error {
@@ -77,6 +79,13 @@ func (a *application) run() error {
 }
 
 func (a *application) shutdown() {
+	if a.scheduler != nil {
+		a.logger.Info().Msg("shutting down scheduler...")
+		if err := a.scheduler.Shutdown(); err != nil {
+			a.logger.Error().Err(err).Msg("scheduler shutdown failed")
+		}
+	}
+
 	if a.wsHub != nil {
 		a.logger.Info().Msg("closing websocket connections...")
 		a.wsHub.Close()
@@ -150,6 +159,7 @@ func (a *application) mount() {
 		store,
 		mailerClient,
 		a.env.BackendBaseURL,
+		a.env.FrontendBaseURL,
 		logger,
 	); err != nil {
 		logger.Fatal().Err(err).Msg("failed to register events")
@@ -160,7 +170,13 @@ func (a *application) mount() {
 	}
 	validator := network.NewRequestValidator()
 
+	sched, err := scheduler.Init(store, logger)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("failed to initialize scheduler")
+	}
+
 	a.db = postgres
+	a.scheduler = sched
 	a.broker = brokerClient
 	a.storage = storageClient
 	a.mailer = mailerClient
@@ -168,17 +184,18 @@ func (a *application) mount() {
 	a.api = network.NewApi(e, validator)
 	a.api.Logger = logger
 	router.Register(a.api, router.Deps{
-		Store:          store,
-		Redis:          redisdb,
-		Broker:         brokerClient,
-		Storage:        storageClient,
-		Hub:            wsHub,
-		Validate:       validator,
-		Auth:           authManager,
-		OSRM:           geo.NewOSRMClient(a.env.OSRMBaseURL, &http.Client{Timeout: osrmTimeout}),
-		BackendBaseURL: a.env.BackendBaseURL,
-		IsDev:          a.env.IsDev,
-		Logger:         logger,
+		Store:           store,
+		Redis:           redisdb,
+		Broker:          brokerClient,
+		Storage:         storageClient,
+		Hub:             wsHub,
+		Validate:        validator,
+		Auth:            authManager,
+		OSRM:            geo.NewOSRMClient(a.env.OSRMBaseURL, &http.Client{Timeout: osrmTimeout}),
+		BackendBaseURL:  a.env.BackendBaseURL,
+		FrontendBaseURL: a.env.FrontendBaseURL,
+		IsDev:           a.env.IsDev,
+		Logger:          logger,
 	})
 }
 

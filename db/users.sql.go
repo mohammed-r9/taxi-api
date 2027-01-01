@@ -10,6 +10,20 @@ import (
 	"time"
 )
 
+const cleanupSessions = `-- name: CleanupSessions :execrows
+DELETE FROM sessions
+WHERE expires_at < NOW()
+   OR revoked_at < NOW() - INTERVAL '1 month'
+`
+
+func (q *Queries) CleanupSessions(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupSessions)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (user_id, refresh_token, device_name, expires_at)
 VALUES ($1, $2, $3, $4)
@@ -255,6 +269,7 @@ SELECT
 FROM sessions s
 JOIN users u ON s.user_id = u.id
 WHERE refresh_token = $1
+  AND s.revoked_at IS NULL
 `
 
 type GetUserSessionRow struct {
@@ -276,6 +291,17 @@ func (q *Queries) GetUserSession(ctx context.Context, refreshToken []byte) (GetU
 		&i.RoleID,
 	)
 	return i, err
+}
+
+const revokeUserSessions = `-- name: RevokeUserSessions :exec
+UPDATE sessions
+	SET revoked_at = NOW()
+WHERE user_id = $1
+`
+
+func (q *Queries) RevokeUserSessions(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, revokeUserSessions, userID)
+	return err
 }
 
 const setUserTOTPSecret = `-- name: SetUserTOTPSecret :exec
@@ -322,6 +348,26 @@ func (q *Queries) UpdateUserAvatar(ctx context.Context, arg UpdateUserAvatarPara
 	var previous_avatar_key *string
 	err := row.Scan(&previous_avatar_key)
 	return previous_avatar_key, err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :execrows
+UPDATE users
+	SET password = $1
+WHERE id = $2
+  AND deleted_at IS NULL
+`
+
+type UpdateUserPasswordParams struct {
+	Password string `json:"password"`
+	ID       int64  `json:"id"`
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserPassword, arg.Password, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const verifyUserEmail = `-- name: VerifyUserEmail :execrows

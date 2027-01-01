@@ -93,9 +93,26 @@ SELECT
    	u.role_id
 FROM sessions s
 JOIN users u ON s.user_id = u.id
-WHERE refresh_token = @refresh_token;
+WHERE refresh_token = @refresh_token
+  AND s.revoked_at IS NULL;
 
 -- name: VerifyUserEmail :execrows
 UPDATE users
 	SET verified_at = NOW()
 WHERE id = @id;
+
+-- name: UpdateUserPassword :execrows
+UPDATE users
+	SET password = @password
+WHERE id = @id
+  AND deleted_at IS NULL;
+
+-- name: RevokeUserSessions :exec
+UPDATE sessions
+	SET revoked_at = NOW()
+WHERE user_id = @user_id;
+
+-- name: CleanupSessions :execrows
+DELETE FROM sessions
+WHERE expires_at < NOW()
+   OR revoked_at < NOW() - INTERVAL '1 month';

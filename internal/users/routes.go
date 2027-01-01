@@ -8,9 +8,10 @@ import (
 )
 
 const (
-	mfaRateLimitWindow          = 15 * time.Minute
-	avatarRateLimitWindow       = 15 * time.Minute
-	verificationRateLimitWindow = 15 * time.Minute
+	mfaRateLimitWindow           = 15 * time.Minute
+	avatarRateLimitWindow        = 15 * time.Minute
+	verificationRateLimitWindow  = 15 * time.Minute
+	passwordResetRateLimitWindow = 15 * time.Minute
 )
 
 func Register(api *network.Api, deps Deps) {
@@ -40,6 +41,30 @@ func Register(api *network.Api, deps Deps) {
 		mw.RateLimit(network.Policy{
 			Attempts: 10,
 			Window:   verificationRateLimitWindow,
+		}, network.RateLimitByIP),
+	)
+
+	api.Handle(http.MethodPost, "/api/v1/users/password-reset/request", network.Route{
+		ID:      "requestPasswordReset",
+		Summary: "Request a password reset",
+		Tag:     "Users",
+		Status:  http.StatusOK,
+	}, h.RequestPasswordReset,
+		mw.RateLimit(network.Policy{
+			Attempts: 5,
+			Window:   passwordResetRateLimitWindow,
+		}, network.RateLimitByIP),
+	)
+
+	api.Handle(http.MethodPost, "/api/v1/users/password-reset", network.Route{
+		ID:      "resetPassword",
+		Summary: "Reset the password using a token",
+		Tag:     "Users",
+		Status:  http.StatusOK,
+	}, h.ResetPassword,
+		mw.RateLimit(network.Policy{
+			Attempts: 10,
+			Window:   passwordResetRateLimitWindow,
 		}, network.RateLimitByIP),
 	)
 

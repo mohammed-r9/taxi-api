@@ -30,6 +30,8 @@ func TestUsersRoutesAreRegistered(t *testing.T) {
 		`"/api/v1/users/login"`,
 		`"/api/v1/users/verify"`,
 		`"/api/v1/users/verify/resend"`,
+		`"/api/v1/users/password-reset/request"`,
+		`"/api/v1/users/password-reset"`,
 		`"/api/v1/users/me"`,
 		`"/api/v1/users/mfa/setup"`,
 		`"/api/v1/users/mfa/enable"`,

@@ -25,8 +25,9 @@ type env struct {
 	JWTSecret             string
 	MasterEncryptionKeyV1 string // base64 32-byte key
 
-	OSRMBaseURL    string
-	BackendBaseURL string
+	OSRMBaseURL     string
+	BackendBaseURL  string
+	FrontendBaseURL string
 
 	ResendAPIKey string
 	MailFrom     string
@@ -69,8 +70,9 @@ func loadEnv() (env, error) {
 		JWTSecret:             r.required("JWT_SECRET"),
 		MasterEncryptionKeyV1: r.required("MASTER_ENCRYPTION_KEY_V1"),
 
-		OSRMBaseURL:    r.required("BASE_OSRM_URL"),
-		BackendBaseURL: r.required("BASE_BACKEND_URL"),
+		OSRMBaseURL:     r.required("BASE_OSRM_URL"),
+		BackendBaseURL:  r.required("BASE_BACKEND_URL"),
+		FrontendBaseURL: r.required("BASE_FRONTEND_URL"),
 
 		ResendAPIKey: r.required("RESEND_API_KEY"),
 		MailFrom:     r.required("MAIL_FROM"),

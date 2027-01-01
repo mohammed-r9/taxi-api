@@ -75,3 +75,12 @@ type RefreshResponse struct {
 type VerifyEmailInput struct {
 	Token string `query:"t" validate:"required"`
 }
+
+type PasswordResetRequestInput struct {
+	Email string `json:"email" validate:"required,email" format:"email"`
+}
+
+type PasswordResetInput struct {
+	Token    string `json:"token" validate:"required"`
+	Password string `json:"password" validate:"required,min=8,max=128" minLength:"8" maxLength:"128"`
+}
